@@ -4,7 +4,7 @@ An AI reading companion for academic papers. Add an arXiv paper, tell it what yo
 in the original, AI-expanded or AI-summarized form. Every AI-written sentence links back to the original text.
 You can highlight, take notes, ask questions, get definitions, track your progress, and review with quizzes.
 
-The full design is in **[PLAN.md](PLAN.md)** (§12 lists the parked TODOs).
+The full design is in **[PLAN.md](PLAN.md)**; open items are in **[TODO.md](TODO.md)**.
 
 ```
 backend/    Python 3.11+ · FastAPI · SQLite (SQLAlchemy + Alembic) · OpenAI · Docling (PDF parsing)
