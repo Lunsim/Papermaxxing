@@ -1,0 +1,63 @@
+# Topic taxonomy for the Preferences "What do you already know?" / "What do you want to learn?" pickers.
+# Users can still type any topic; these are suggestions. Edit freely.
+- name: Machine learning
+  children:
+    - name: Deep learning
+      children: [Neural network basics, Backpropagation & optimization, Convolutional networks, Recurrent networks, Transformers & attention, Self-supervised learning]
+    - name: Natural language processing
+      children: [Language models, Machine translation, Tokenization & embeddings, Information retrieval, Evaluation metrics (BLEU, ROUGE)]
+    - name: Computer vision
+      children: [Image classification, Object detection, Segmentation, Vision transformers, Generative image models]
+    - name: Vision-language models
+      children: [CLIP-style contrastive models, Multimodal LLMs, Visual question answering]
+    - name: Reinforcement learning
+      children: [Markov decision processes, Policy gradients, Q-learning, RL from human feedback]
+    - name: Generative models
+      children: [VAEs, GANs, Diffusion models, Autoregressive models]
+    - name: Classical ML
+      children: [Linear & logistic regression, Decision trees & ensembles, SVMs & kernels, Clustering, Dimensionality reduction]
+- name: Statistics
+  children:
+    - name: Probability
+      children: [Distributions, Bayes' rule, Expectation & variance]
+    - name: Inference
+      children: [Hypothesis testing & p-values, Confidence intervals, Effect sizes, Bayesian statistics, Bootstrapping]
+    - name: Modeling
+      children: [Regression, Mixed-effects models, Time series, Causal inference]
+    - name: Reading stats in results
+- name: Robotics
+  children:
+    - name: Robot learning
+      children: [Imitation learning, Sim-to-real transfer, Vision-language-action models]
+    - name: Control & planning
+      children: [Motion planning, Kinematics & dynamics, Model predictive control]
+    - name: Perception for robots
+- name: Cognitive science & psychology
+  children:
+    - name: Developmental psychology
+      children: [Infant learning, Language acquisition, Statistical learning]
+    - name: Cognitive psychology
+      children: [Memory, Attention (cognitive), Decision making]
+    - name: Research methods
+      children: [Experimental design, Surveys & questionnaires, Qualitative methods]
+    - name: Neuroscience
+      children: [Neural coding, Brain imaging (fMRI, EEG)]
+- name: Human-computer interaction
+  children:
+    - name: User studies
+      children: [Usability testing, Interviews & thematic analysis, Think-aloud]
+    - name: Human-AI interaction
+      children: [Explainable AI, Trust & reliance, AI-assisted learning]
+    - name: Visualization
+- name: Computer science foundations
+  children:
+    - name: Algorithms & data structures
+    - name: Systems & distributed computing
+    - name: Programming languages
+    - name: Security & privacy
+- name: Mathematics
+  children: [Linear algebra, Calculus, Optimization, Information theory, Graph theory]
+- name: Biology & medicine
+  children: [Genomics, Bioinformatics, Clinical trials, Epidemiology]
+- name: Economics & social science
+  children: [Econometrics, Game theory, Behavioral economics]

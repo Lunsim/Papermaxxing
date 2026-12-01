@@ -1,0 +1,53 @@
+# Which model runs which task (PLAN.md §6.2.1). Code never names a model.
+#
+# Resolution order (highest first):
+#   env var PM_MODEL__<TASK>   e.g. PM_MODEL__EXPLAIN=fast   or   PM_MODEL__EXPLAIN=openai/some-model
+#   tasks.<task>  ->  defaults
+# Aliases (fast/main/deep) are expanded last, so changing one alias moves every task that uses it.
+#
+# 2026-12-01: everything runs on gpt-6-luna (cheaper than gpt-5.x); checked: structured output, reasoning effort,
+# streaming, image input, web search. Earlier: fast = gpt-5.4-mini, main/deep = gpt-5.5.
+
+providers:
+  openai: { api_key_env: OPENAI_API_KEY }
+  # anthropic: { api_key_env: ANTHROPIC_API_KEY }   # adapter not implemented yet
+
+aliases:
+  fast: openai/gpt-6-luna
+  main: openai/gpt-6-luna
+  deep: openai/gpt-6-luna
+
+# temperature is omitted by default (reasoning models may reject it).
+# reasoning_effort (minimal | low | medium | high): reasoning tokens count toward max_tokens and cost.
+defaults: { model: main, max_tokens: 1024, fallback: fast, reasoning_effort: low }
+
+tasks:
+  # --- ingest (M1) ---
+  tldr:               { model: fast, max_tokens: 300 }
+  extract_terms:      { model: fast, max_tokens: 6000 }
+  build_digest:       { model: main, max_tokens: 4000 }
+  # --- planning & rendering (M2–M3) ---
+  compute_plan:       { model: main, max_tokens: 4000 }
+  goal_fit:           { model: main, max_tokens: 1500 }
+  render_expanded:    { model: main, max_tokens: 4000 }
+  render_summarized:  { model: main, max_tokens: 8000 }
+  summarize_skipped:  { model: fast, max_tokens: 600 }
+  render_preview:     { model: main }
+  # --- interactions (M4–M5) ---
+  explain:            { model: main, max_tokens: 1200 }
+  ask:                { model: main, max_tokens: 1500 }
+  define_short:       { model: fast, max_tokens: 300 }   # popup re-level after 👎 ("Explain more" uses the explain task)
+  figure_ask:         { model: deep, fallback: main }
+  expand_paragraph:   { model: main, max_tokens: 1200 }
+  note_assist:        { model: fast }
+  note_refine:        { model: main, max_tokens: 1500 }
+  quiz_from_notes:    { model: main, max_tokens: 2500 }
+  # --- review & memory (M6–M7) ---
+  quiz_generate:      { model: main, max_tokens: 2000 }
+  grade_short_answer: { model: fast }
+  summary_compare:    { model: main, max_tokens: 1200 }
+  familiarity_probe:  { model: fast, max_tokens: 1500 }
+  thread_summarize:   { model: fast, max_tokens: 150 }
+  memory_update:      { model: fast, max_tokens: 1200 }
+
+render: { strategy: lazy, prefetch_sections: 1 }

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Papermaxxing – Add Paper</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="nav">
+  <a class="logo" href="index.html">Papermaxxing</a>
+  <a href="index.html" class="on">Library</a>
+  <a href="review.html">Review</a>
+  <a href="preferences.html">My preferences</a>
+</div>
+
+<div class="page">
+  <p class="hint"><a href="index.html"><u>← Back to library</u></a></p>
+  <h1>Add a paper</h1>
+  <p class="sub">Add the file, then tell us what you want from this paper.</p>
+
+  <div class="row">
+    <!-- Left: upload + per-paper settings -->
+    <div class="f">
+      <div class="box">
+        <h3>1. Paper</h3>
+        <div class="dash" style="text-align:center; margin-bottom:12px">
+          <p><b>Drop a PDF here</b></p>
+          <p class="hint">or <u>browse files</u></p>
+        </div>
+        <div class="row">
+          <div class="input f">Paste an arXiv or DOI link</div>
+          <span class="btn">Add</span>
+        </div>
+        <div class="item" style="margin-top:12px">
+          <div class="ph" style="width:36px; height:44px">PDF</div>
+          <div class="f"><b>Attention Is All You Need</b><br><span class="hint">Vaswani et al., 2017 · 15 pages</span></div>
+          <span class="hint">✓ Added</span>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>2. For this paper</h3>
+        <div class="q">
+          <div class="q-title">What do you want from this paper?</div>
+          <span class="chip on">Get the main idea</span><span class="chip">Learn how it works</span><span class="chip">Ideas for my work</span><span class="chip">Worth reading?</span>
+          <p class="hint">Set from your preferences. Change it for this paper only.</p>
+        </div>
+        <div class="q">
+          <div class="q-title">How well do you know this topic?</div>
+          <div class="seg"><span>New</span><span class="on">Some</span><span>Expert</span></div>
+        </div>
+        <div class="q">
+          <div class="q-title">How much time do you have?</div>
+          <div class="seg"><span>15 min</span><span class="on">30 min</span><span>1 hour+</span></div>
+        </div>
+        <div class="q">
+          <div class="q-title">Anything you want to find out? <span class="hint">(optional)</span></div>
+          <div class="input">e.g. How is this different from RNNs?</div>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="row" style="align-items:center">
+          <h3 class="f" style="margin:0">AI settings for this paper</h3>
+          <div class="opt" style="margin:0"><span class="check on"></span> Use my preferences</div>
+        </div>
+        <p class="hint" style="margin-top:8px">Short answers · Plain words · Only when I ask — <a href="preferences.html"><u>edit defaults</u></a></p>
+      </div>
+    </div>
+
+    <!-- Right: preview of the plan -->
+    <div style="width:380px">
+      <div class="box grey">
+        <h3>Your reading plan</h3>
+        <p class="hint">Based on your answers. You can still read in any order.</p>
+        <div class="item" style="background:#fff"><b>★</b><span class="f">Abstract</span><span class="hint">2 min</span></div>
+        <div class="item" style="background:#fff"><b>–</b><span class="f">1 Introduction</span><span class="hint">skip</span></div>
+        <div class="item" style="background:#fff"><b>★</b><span class="f">3 Model Architecture</span><span class="hint">15 min</span></div>
+        <div class="item" style="background:#fff"><b>○</b><span class="f">4 Why Self-Attention</span><span class="hint">if time</span></div>
+        <div class="item" style="background:#fff"><b>★</b><span class="f">6 Results</span><span class="hint">8 min</span></div>
+        <div class="item" style="background:#fff"><b>★</b><span class="f">7 Conclusion</span><span class="hint">3 min</span></div>
+        <p class="hint" style="margin-top:8px">★ read · ○ optional · – skip</p>
+        <h3 style="margin-top:16px">Good to know first</h3>
+        <span class="chip" style="background:#fff">Encoder–decoder</span><span class="chip" style="background:#fff">Softmax</span>
+      </div>
+      <a class="btn dark" href="reader.html" style="display:block; text-align:center">Start reading →</a>
+    </div>
+  </div>
+</div>
+</body>
+</html>

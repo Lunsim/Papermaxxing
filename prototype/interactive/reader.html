@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Papermaxxing – Reader</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="top">
+  <a class="logo" href="index.html">Papermaxxing</a>
+  <b>Attention Is All You Need</b>
+  <span class="hint">Goal: Main idea · Some knowledge · 30 min</span>
+  <span style="margin-left:auto" class="btn sm" onclick="openSettings()">⚙ Paper settings</span>
+  <a class="btn sm dark" href="review.html">Done → Review</a>
+</div>
+
+<div class="layout">
+  <!-- Sections -->
+  <div class="toc">
+    <h3>Sections</h3>
+    <a class="s" href="#s-abs">★ Abstract ✓</a>
+    <a class="s" href="#s-abs">– 1 Introduction</a>
+    <a class="s" href="#s-abs">– 2 Background</a>
+    <a class="s cur" href="#s-arch">★ 3 Model Architecture</a>
+    <a class="s" href="#s-arch">○ 4 Why Self-Attention</a>
+    <a class="s" href="#s-res">★ 6 Results</a>
+    <a class="s" href="#s-res">★ 7 Conclusion</a>
+    <p class="hint" style="margin-top:8px">★ in your plan</p>
+    <hr>
+    <h3>Figures</h3>
+    <a class="s" href="#fig1">Fig 1 Architecture</a>
+    <a class="s" href="#s-res">Table 2 Results</a>
+    <hr>
+    <p class="hint">Progress</p>
+    <div class="bar" style="width:100%"><div style="width:60%"></div></div>
+    <hr>
+    <p class="hint">Tip: click any grey-on-hover sentence to select it. Click dashed words for a quick explanation.</p>
+  </div>
+
+  <!-- Paper -->
+  <div class="paper" id="paper">
+    <h2 id="s-abs">Abstract</h2>
+    <p>The dominant sequence transduction models are based on complex recurrent or convolutional neural networks. <span class="pick" id="pZ" data-sec="Abstract">We propose a new simple network architecture, the Transformer, based solely on attention mechanisms.</span></p>
+
+    <h2 id="s-arch">3 Model Architecture</h2>
+    <p id="p-enc">Most competitive neural sequence transduction models have an <span class="term" data-k="encdec">encoder-decoder structure</span>. The encoder maps an input sequence of symbol representations to a sequence of continuous representations.</p>
+
+    <h2>3.2 Attention</h2>
+    <p id="p-attn"><span class="pick" id="pA" data-sec="§3.2">An attention function can be described as mapping a query and a set of key-value pairs to an output, where the query, keys, values, and output are all vectors.</span> The output is computed as a weighted sum of the values.</p>
+
+    <p><span class="pick" id="pB" data-sec="§3.2.1">We call our particular attention "Scaled Dot-Product Attention".</span> We compute the dot products of the query with all keys, divide each by √d<sub>k</sub>, and apply a softmax function to obtain the weights on the values.</p>
+
+    <p id="p-mha">Instead of performing a single attention function, we found it beneficial to use <span class="term" data-k="mha">multi-head attention</span> to jointly attend to information from different representation subspaces. <span class="tag">↔ Fig 1</span></p>
+
+    <p id="p-pos">Since our model contains no recurrence, we add <span class="term" data-k="pos">positional encodings</span> to the input embeddings.</p>
+
+    <div id="fig1">
+      <div class="fig">
+        <div data-p="p-pos">Input +<br>Position</div>
+        <div data-p="p-mha">Multi-Head<br>Attention</div>
+        <div data-p="p-attn">Scaled<br>Dot-Product</div>
+        <div data-p="p-enc">Encoder /<br>Decoder</div>
+      </div>
+      <p class="cap">Figure 1 · Click a block to see the text that describes it</p>
+    </div>
+
+    <h2 id="s-res">6 Results</h2>
+    <div class="ph" style="height:120px; font-family:Arial">Table 2</div>
+    <p style="margin-top:12px">The Transformer achieves 28.4 BLEU on WMT 2014 English-to-German, improving over the existing best results.</p>
+
+    <!-- selection toolbar -->
+    <div class="toolbar hidden" id="toolbar">
+      <span onclick="doHighlight()">Highlight</span><span onclick="openNote(false)">Note</span><span onclick="doExplain()">Explain</span><span onclick="doAsk()">Ask</span>
+    </div>
+
+    <!-- note window -->
+    <div class="win hidden" id="noteWin">
+      <div class="win-head"><span id="noteTitle">New note</span><span onclick="closeNote()" style="cursor:pointer">✕</span></div>
+      <div class="win-body">
+        <div class="quote" id="noteQuote"></div>
+        <div class="input" id="noteText" contenteditable="true" style="height:72px; color:#000">Why divide by √dk? Ask in class.</div>
+        <p style="margin:10px 0 4px" class="hint">Label</p>
+        <span class="chip">Key idea</span><span class="chip on">Question</span><span class="chip">Method</span>
+        <div class="right" style="margin-top:8px">
+          <span class="btn sm" onclick="closeNote(); doAsk()">Ask AI</span>
+          <span class="btn sm" onclick="closeNote()">Cancel</span>
+          <span class="btn sm dark" onclick="saveNote()">Save</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Side panel -->
+  <div class="side">
+    <div class="row" style="align-items:center; margin-bottom:16px">
+      <b class="f">AI help</b>
+      <div class="seg"><span class="on">On</span><span>Off</span></div>
+    </div>
+    <div class="tabs"><span data-t="explain" class="on">Explain</span><span data-t="ask">Ask</span><span data-t="notes">Notes</span></div>
+
+    <!-- Explain -->
+    <div id="t-explain">
+      <div id="expEmpty" class="dash hint">Select text or click a dashed word to get an explanation. AI only helps when you ask.</div>
+      <div id="expBody" class="hidden">
+        <p class="hint">You selected:</p>
+        <div class="quote" id="expQuote"></div>
+        <div class="row" style="align-items:center; margin:10px 0">
+          <span class="f hint">Length</span>
+          <div class="seg"><span class="on">Short</span><span>Long</span></div>
+        </div>
+        <div class="box" id="expText"></div>
+        <p class="hint">From the paper (click to check):</p>
+        <div id="expSrc"></div>
+        <div class="row" style="margin-top:16px; gap:6px">
+          <span class="btn sm">Simpler</span><span class="btn sm">Give an example</span><span class="btn sm" onclick="saveExplain()">+ Save to notes</span>
+        </div>
+        <hr style="margin:24px 0 16px">
+        <p class="hint">Follow-up question</p>
+        <div class="input" onclick="doAsk()">Ask about this part…</div>
+      </div>
+    </div>
+
+    <!-- Ask -->
+    <div id="t-ask" class="hidden">
+      <p class="hint">Asking about:</p>
+      <div class="quote" id="askQuote">The whole paper</div>
+      <div class="box" style="padding:12px; margin-top:12px"><b>You:</b> Why divide by √d<sub>k</sub>?</div>
+      <div class="box" style="padding:12px"><b>AI:</b> Without it, dot products get large. Softmax then gives almost all weight to one key, and learning slows down.
+        <br><span class="src" onclick="flash('pB')">§3.2.1 ¶2 ↗</span></div>
+      <div class="input" style="height:60px">Type your question…</div>
+      <p style="margin-top:8px" class="right"><span class="btn sm dark">Send</span></p>
+    </div>
+
+    <!-- Notes -->
+    <div id="t-notes" class="hidden">
+      <div class="seg" style="margin-bottom:12px"><span class="on">All</span><span>Key idea</span><span>Question</span></div>
+      <div id="notesList">
+        <div class="box" style="padding:12px">
+          <p class="hint">§3 · Saved from AI</p>
+          <p>Encoder reads input, decoder writes output.</p>
+          <span class="hint"><u onclick="flash('p-enc')" style="cursor:pointer">Go to text</u></span>
+        </div>
+        <div class="box" style="padding:12px">
+          <p class="hint">Abstract · Question</p>
+          <p>How is this faster than RNNs?</p>
+          <span class="hint"><u onclick="flash('pZ')" style="cursor:pointer">Go to text</u> · <u onclick="doAsk()" style="cursor:pointer">Ask AI</u></span>
+        </div>
+      </div>
+      <p class="hint">How to: select text → <b>Highlight</b> or <b>Note</b>. Notes also show in Review.</p>
+      <span class="btn sm" onclick="toast('Notes exported as Markdown')">Export notes</span>
+    </div>
+  </div>
+</div>
+
+<!-- Paper settings window -->
+<div class="overlay hidden" id="settings">
+  <div class="modal">
+    <div class="win-head"><span>Settings for this paper</span><span onclick="closeSettings()" style="cursor:pointer">✕</span></div>
+    <div style="padding:20px">
+      <div class="q">
+        <div class="q-title">What do you want from this paper?</div>
+        <span class="chip on">Get the main idea</span><span class="chip">Learn how it works</span><span class="chip">Ideas for my work</span><span class="chip">Worth reading?</span>
+      </div>
+      <div class="q">
+        <div class="q-title">How well do you know this topic?</div>
+        <div class="seg"><span>New</span><span class="on">Some</span><span>Expert</span></div>
+      </div>
+      <div class="q">
+        <div class="q-title">How much time do you have?</div>
+        <div class="seg"><span>15 min</span><span class="on">30 min</span><span>1 hour+</span></div>
+      </div>
+      <div class="q">
+        <div class="q-title">AI help</div>
+        <div class="opt"><span class="check on"></span> Use my preferences</div>
+        <p class="hint">Short answers · Plain words · Only when I ask — <a href="preferences.html"><u>edit defaults</u></a></p>
+      </div>
+      <div class="right">
+        <span class="btn" onclick="closeSettings()">Cancel</span>
+        <span class="btn dark" onclick="closeSettings(); toast('Reading plan updated')">Save</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const all = s => [...document.querySelectorAll(s)];
+let cur = null; // selected element
+
+const info = {
+  pA: { text: 'Attention is like a soft lookup. The <b>query</b> is compared with each <b>key</b>. Better matches give their <b>value</b> more weight. The output is the weighted mix.', src: [['§3.2 ¶1','p-attn'],['Fig 1','fig1']] },
+  pB: { text: 'It is normal attention with one extra step: scores are divided by √d<sub>k</sub> so they don\'t get too large.', src: [['§3.2.1','pB']] },
+  pZ: { text: 'The paper\'s main claim: you can drop RNNs and CNNs and build a strong model from attention alone.', src: [['Abstract','pZ'],['§3','p-enc']] },
+  encdec: { q: 'encoder-decoder structure', text: 'Two parts. The encoder reads the input. The decoder writes the output, one word at a time.', src: [['§3 ¶1','p-enc'],['Fig 1','fig1']] },
+  mha: { q: 'multi-head attention', text: 'Several attention steps run side by side. Each can focus on a different relation, then results are combined.', src: [['§3.2.2','p-mha'],['Fig 1','fig1']] },
+  pos: { q: 'positional encodings', text: 'Attention does not know word order. These extra signals tell the model where each word is.', src: [['§3.5','p-pos']] }
+};
+
+function tab(t) {
+  all('.tabs span').forEach(s => s.classList.toggle('on', s.dataset.t === t));
+  ['explain','ask','notes'].forEach(x => $('t-' + x).classList.toggle('hidden', x !== t));
+}
+function select(el) {
+  all('.sel').forEach(x => x.classList.remove('sel'));
+  cur = el; el.classList.add('sel');
+  all('.paper p').forEach(p => p.style.marginTop = '');
+  el.parentElement.style.marginTop = '44px'; // room for the toolbar
+  const bar = $('toolbar'); bar.classList.remove('hidden');
+  bar.style.top = (el.offsetTop - 38) + 'px';
+  bar.style.left = el.offsetLeft + 'px';
+  closeNote();
+}
+function quoteOf(el) { const t = el.textContent; return '"' + (t.length > 90 ? t.slice(0, 90) + '…' : t) + '"'; }
+function showExplain(key, quote) {
+  const d = info[key];
+  $('expEmpty').classList.add('hidden'); $('expBody').classList.remove('hidden');
+  $('expQuote').textContent = quote; $('expText').innerHTML = d.text;
+  $('expSrc').innerHTML = d.src.map(([l, id]) => `<span class="src" onclick="flash('${id}')">${l} ↗</span>`).join('');
+  tab('explain');
+}
+function doExplain() { if (cur) showExplain(cur.id, quoteOf(cur)); hideBar(); }
+function doAsk() { $('askQuote').textContent = cur ? quoteOf(cur) : 'The whole paper'; hideBar(); tab('ask'); }
+function doHighlight() {
+  if (!cur) return;
+  cur.classList.remove('sel'); cur.classList.add('hl');
+  addNote(cur.dataset.sec + ' · Highlight', quoteOf(cur), '', cur.id);
+  hideBar(); toast('Highlighted');
+}
+function openNote(keepBar) {
+  if (!cur) return;
+  const w = $('noteWin');
+  $('noteTitle').textContent = 'New note · ' + cur.dataset.sec;
+  $('noteQuote').textContent = quoteOf(cur);
+  const p = cur.parentElement; w.style.top = (p.offsetTop + p.offsetHeight + 4) + 'px'; w.style.left = '380px';
+  w.classList.remove('hidden'); if (!keepBar) hideBar();
+}
+function hideBar() { $('toolbar').classList.add('hidden'); all('.paper p').forEach(p => p.style.marginTop = ''); }
+function closeNote() { $('noteWin').classList.add('hidden'); }
+function saveNote() {
+  cur.classList.remove('sel'); cur.classList.add('hl');
+  addNote(cur.dataset.sec + ' · Question', quoteOf(cur), $('noteText').textContent, cur.id);
+  closeNote(); tab('notes');
+}
+function saveExplain() { addNote('Saved from AI', $('expQuote').textContent, $('expText').textContent, cur ? cur.id : 'p-attn'); tab('notes'); toast('Saved to notes'); }
+function addNote(label, quote, text, id) {
+  const d = document.createElement('div'); d.className = 'box'; d.style.padding = '12px';
+  d.innerHTML = `<p class="hint">${label}</p><div class="quote">${quote}</div>${text ? `<p style="margin-top:6px">${text}</p>` : ''}<span class="hint"><u style="cursor:pointer" onclick="flash('${id}')">Go to text</u></span>`;
+  $('notesList').prepend(d);
+}
+function flash(id) {
+  const el = $(id); el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1500);
+}
+function openSettings() { $('settings').classList.remove('hidden'); }
+function closeSettings() { $('settings').classList.add('hidden'); }
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 1800); }
+
+all('.pick').forEach(el => el.onclick = () => select(el));
+all('.term').forEach(el => el.onclick = () => { cur = null; showExplain(el.dataset.k, '"' + info[el.dataset.k].q + '"'); });
+all('.fig div').forEach(b => b.onclick = () => { all('.fig div').forEach(x => x.classList.remove('on')); b.classList.add('on'); flash(b.dataset.p); });
+all('.tabs span').forEach(s => s.onclick = () => tab(s.dataset.t));
+
+// Starting state (?state=explain | ask | note | notes | settings | source). Also used to make the Figma screens.
+const state = new URLSearchParams(location.search).get('state') || 'explain';
+if (state === 'explain') { showExplain('pA', quoteOf($('pA'))); select($('pA')); all('.toolbar span')[2].classList.add('on'); }
+if (state === 'ask') { select($('pB')); doAsk(); }
+if (state === 'note' || state === 'notes') {
+  $('pA').classList.add('hl'); addNote('§3.2 · Key idea', quoteOf($('pA')), 'Q/K/V = like a lookup table.', 'pA'); tab('notes');
+  if (state === 'note') { select($('pB')); all('.toolbar span')[1].classList.add('on'); openNote(true); }
+}
+if (state === 'settings') openSettings();
+if (state === 'source') { showExplain('pos', '"positional encodings"'); setTimeout(() => flash('p-pos'), 300); }
+</script>
+</body>
+</html>

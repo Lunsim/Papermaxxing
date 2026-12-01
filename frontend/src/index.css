@@ -1,0 +1,136 @@
+@import 'tailwindcss';
+
+/* Dark mode follows data-theme on <html>, not the OS directly (see lib/theme.ts). */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* ---- Theme tokens (PLAN.md §5.1). Every color in the app comes from these. ---- */
+:root {
+  --bg: #ffffff;
+  --fg: #000000;
+  --muted: #555555;
+  --faint: #8a8a8a;
+  --line: #000000;
+  --line-soft: #d4d4d4;
+  --surface: #eeeeee; /* grey boxes, placeholders */
+  --inverse-bg: #000000; /* selected chips, primary buttons */
+  --inverse-fg: #ffffff;
+  --hl-select: #dbeafe; /* text selection in the reader */
+  --hl-note: #e5e5e5;
+  --hl-mark: #fef08a; /* user highlights */
+  --danger: #b91c1c;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #111111;
+  --fg: #ededed;
+  --muted: #a3a3a3;
+  --faint: #737373;
+  --line: #ededed;
+  --line-soft: #3a3a3a;
+  --surface: #1f1f1f;
+  --inverse-bg: #ededed;
+  --inverse-fg: #111111;
+  --hl-select: #1e3a5f;
+  --hl-note: #2e2e2e;
+  --hl-mark: #5b4a12;
+  --danger: #f87171;
+  color-scheme: dark;
+}
+
+@theme {
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-surface: var(--surface);
+  --color-inverse-bg: var(--inverse-bg);
+  --color-inverse-fg: var(--inverse-fg);
+  --color-danger: var(--danger);
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+body {
+  @apply font-sans text-sm leading-relaxed antialiased;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+/* ---- Wireframe building blocks, matching the Figma style ---- */
+/* Defined with @utility so they can be composed with @apply (Tailwind v4). */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-1.5 border border-line bg-bg px-4 py-2 text-fg
+    transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn border-inverse-bg bg-inverse-bg text-inverse-fg hover:bg-inverse-bg hover:opacity-85;
+}
+@utility btn-sm {
+  @apply px-2 py-1 text-xs;
+}
+@utility box {
+  @apply border border-line p-5;
+}
+@utility input {
+  @apply w-full border border-line bg-bg px-3 py-2 text-fg outline-none placeholder:text-faint
+    focus:ring-2 focus:ring-line focus:ring-offset-1 focus:ring-offset-bg;
+}
+@utility chip {
+  @apply inline-flex border border-line px-3 py-1.5 transition-colors hover:bg-surface;
+}
+@utility chip-on {
+  @apply chip bg-inverse-bg text-inverse-fg hover:bg-inverse-bg;
+}
+@utility hint {
+  @apply text-xs text-muted;
+}
+/* Popovers, menus, dialogs, toolbars: one border + one offset shadow everywhere. */
+@utility pop {
+  @apply border border-line bg-bg shadow-[3px_3px_0_var(--line)];
+}
+/* Small uppercase labels ("TLDR", "Original text", "Suggested"). */
+@utility label {
+  @apply text-[11px] uppercase tracking-wide text-muted;
+}
+@utility page-title {
+  @apply text-2xl font-bold;
+}
+/* Section headings inside a page ("My notes", "Concepts", "Good to know first"). */
+@utility section-title {
+  @apply mb-2 text-base font-bold;
+}
+@utility link {
+  @apply underline underline-offset-2 hover:opacity-70;
+}
+
+/* Flash when jumping to a source sentence (flashSource). */
+@keyframes pm-flash {
+  0%, 60% { background-color: var(--hl-select); }
+  100% { background-color: transparent; }
+}
+.pm-flash {
+  animation: pm-flash 1.6s ease-out;
+  border-radius: 2px;
+}
+
+/* AI answers (Markdown) */
+.pm-answer p { margin: 0 0 0.6em; }
+.pm-answer ul, .pm-answer ol { margin: 0 0 0.6em 1.2em; }
+.pm-answer ul { list-style: disc; }
+.pm-answer ol { list-style: decimal; }
+.pm-answer li { margin: 0.15em 0; }
+.pm-answer strong { font-weight: 700; }
+.pm-answer code { background: var(--surface); padding: 0 0.25em; font-size: 0.9em; }
+
+/* Highlighted source sentences */
+.pm-hl { background-color: var(--hl-mark); }
+
+/* A reference clicked in an AI answer stays highlighted until you click elsewhere. */
+.pm-ref { background-color: var(--hl-select) !important; border-radius: 2px; box-shadow: 0 0 0 3px var(--hl-select); }

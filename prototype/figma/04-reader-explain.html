@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<title>Papermaxxing – Reader</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; width: 1440px; font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.45; color: #000; background: #fff; }
+a { color: #000; text-decoration: none; }
+p { margin: 0 0 8px; }
+.nav { display: flex; align-items: center; gap: 28px; height: 56px; padding: 0 32px; border-bottom: 2px solid #000; }
+.logo { font-weight: bold; font-size: 18px; margin-right: auto; }
+.nav a.on { font-weight: bold; text-decoration: underline; }
+.page { width: 1040px; margin: 0 auto; padding: 32px 0 48px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 32px 0 12px; }
+h3 { font-size: 14px; margin: 0 0 10px; }
+.sub { color: #555; margin-bottom: 24px; }
+.hint { font-size: 12px; color: #555; }
+.box { border: 1px solid #000; padding: 20px; margin-bottom: 16px; }
+.dash { border: 1px dashed #000; padding: 20px; }
+.grey { background: #eee; }
+.ph { border: 1px solid #000; background: #eee; color: #555; font-size: 12px; display: flex; align-items: center; justify-content: center; text-align: center; }
+.row { display: flex; gap: 16px; }
+.row > .f { flex: 1; }
+.q { margin-bottom: 20px; }
+.q:last-child { margin-bottom: 0; }
+.q-title { font-weight: bold; margin-bottom: 8px; }
+.btn { display: inline-block; border: 1px solid #000; background: #fff; padding: 8px 16px; color: #000; }
+.btn.dark { background: #000; color: #fff; }
+.btn.sm { padding: 3px 8px; font-size: 12px; }
+.chip { display: inline-block; border: 1px solid #000; padding: 5px 12px; margin: 0 6px 6px 0; }
+.chip.on { background: #000; color: #fff; }
+.seg { display: inline-flex; border: 1px solid #000; }
+.seg span { padding: 5px 14px; border-right: 1px solid #000; }
+.seg span:last-child { border-right: 0; }
+.seg span.on { background: #000; color: #fff; }
+.opt { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.radio, .check { width: 14px; height: 14px; border: 1px solid #000; display: inline-block; flex: none; }
+.radio { border-radius: 50%; }
+.radio.on { background: radial-gradient(#000 40%, #fff 45%); }
+.check.on { background: #000; }
+.input { border: 1px solid #000; padding: 8px 10px; color: #777; background: #fff; }
+.item { display: flex; align-items: center; gap: 16px; border: 1px solid #000; padding: 14px; margin-bottom: -1px; }
+.item .f { flex: 1; }
+.bar { flex: none; width: 120px; height: 8px; border: 1px solid #000; }
+.bar div { height: 100%; background: #000; }
+.right { text-align: right; }
+.steps { display: flex; gap: 8px; margin-bottom: 20px; font-size: 12px; }
+.steps span { border: 1px solid #000; padding: 4px 10px; }
+.steps span.on { background: #000; color: #fff; }
+.top { display: flex; align-items: center; gap: 20px; height: 56px; padding: 0 32px; border-bottom: 2px solid #000; }
+.layout { display: flex; min-height: 900px; }
+.toc { width: 220px; border-right: 1px solid #000; padding: 20px; }
+.toc .s { display: block; padding: 5px 0; }
+.toc .s.cur { font-weight: bold; text-decoration: underline; }
+.paper { width: 860px; padding: 32px 64px; position: relative; line-height: 1.7; font-family: Georgia, 'Times New Roman', serif; font-size: 15px; }
+.paper h2 { font-family: Arial, sans-serif; }
+.side { width: 360px; border-left: 1px solid #000; padding: 20px; }
+.term { border-bottom: 1px dashed #000; }
+.sel { background: #ccc; }
+.hl { background: #e6e6e6; border-bottom: 2px solid #000; }
+.toolbar { position: absolute; display: flex; z-index: 5; border: 1px solid #000; background: #fff; font-family: Arial, sans-serif; font-size: 12px; box-shadow: 3px 3px 0 #000; }
+.toolbar span { padding: 6px 10px; border-right: 1px solid #000; }
+.toolbar span:last-child { border-right: 0; }
+.toolbar span.on { background: #000; color: #fff; }
+.fig { display: flex; gap: 8px; margin-top: 16px; font-family: Arial, sans-serif; }
+.fig div { flex: 1; border: 1px solid #000; background: #eee; padding: 18px 4px; text-align: center; font-size: 12px; }
+.fig div.on { background: #000; color: #fff; }
+.cap { font-family: Arial, sans-serif; font-size: 12px; color: #555; text-align: center; margin: 6px 0 24px; }
+.linked { outline: 2px solid #000; outline-offset: 4px; }
+.tag { font-family: Arial, sans-serif; font-size: 11px; border: 1px solid #000; padding: 1px 5px; background: #fff; }
+.tabs { display: flex; margin-bottom: 16px; }
+.tabs span { flex: 1; text-align: center; border: 1px solid #000; padding: 7px; margin-left: -1px; }
+.tabs span.on { background: #000; color: #fff; }
+.src { display: inline-block; font-size: 12px; border: 1px solid #000; padding: 2px 8px; margin: 0 4px 4px 0; }
+.win { position: absolute; width: 340px; border: 2px solid #000; background: #fff; font-family: Arial, sans-serif; font-size: 13px; box-shadow: 5px 5px 0 #000; }
+.win-head { display: flex; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #000; font-weight: bold; }
+.win-body { padding: 12px; }
+.quote { border-left: 3px solid #000; padding-left: 8px; color: #555; font-style: italic; margin-bottom: 10px; }
+.mark { font-family: Arial, sans-serif; font-size: 11px; position: absolute; left: 24px; border: 1px solid #000; padding: 0 4px; background: #fff; }
+
+/* interactive helpers */
+[onclick], .pick, .term, .fig div, .tabs span, .btn, .src, .chip, .card b { cursor: pointer; }
+.pick:hover { background: #eee; }
+.flash { outline: 2px solid #000; outline-offset: 4px; }
+.hidden { display: none !important; }
+.overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.85); z-index: 20; }
+.modal { position: absolute; top: 90px; left: 50%; margin-left: -260px; width: 520px; border: 2px solid #000; background: #fff; box-shadow: 6px 6px 0 #000; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #000; color: #fff; padding: 10px 18px; }
+body { position: relative; }
+
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="logo" href="index.html">Papermaxxing</a>
+  <b>Attention Is All You Need</b>
+  <span class="hint">Goal: Main idea · Some knowledge · 30 min</span>
+  <span style="margin-left:auto" class="btn sm" onclick="openSettings()">⚙ Paper settings</span>
+  <a class="btn sm dark" href="review.html">Done → Review</a>
+</div>
+
+<div class="layout">
+  <!-- Sections -->
+  <div class="toc">
+    <h3>Sections</h3>
+    <a class="s" href="#s-abs">★ Abstract ✓</a>
+    <a class="s" href="#s-abs">– 1 Introduction</a>
+    <a class="s" href="#s-abs">– 2 Background</a>
+    <a class="s cur" href="#s-arch">★ 3 Model Architecture</a>
+    <a class="s" href="#s-arch">○ 4 Why Self-Attention</a>
+    <a class="s" href="#s-res">★ 6 Results</a>
+    <a class="s" href="#s-res">★ 7 Conclusion</a>
+    <p class="hint" style="margin-top:8px">★ in your plan</p>
+    <hr>
+    <h3>Figures</h3>
+    <a class="s" href="#fig1">Fig 1 Architecture</a>
+    <a class="s" href="#s-res">Table 2 Results</a>
+    <hr>
+    <p class="hint">Progress</p>
+    <div class="bar" style="width:100%"><div style="width:60%"></div></div>
+    <hr>
+    <p class="hint">Tip: click any grey-on-hover sentence to select it. Click dashed words for a quick explanation.</p>
+  </div>
+
+  <!-- Paper -->
+  <div class="paper" id="paper">
+    <h2 id="s-abs">Abstract</h2>
+    <p>The dominant sequence transduction models are based on complex recurrent or convolutional neural networks. <span class="pick" id="pZ" data-sec="Abstract">We propose a new simple network architecture, the Transformer, based solely on attention mechanisms.</span></p>
+
+    <h2 id="s-arch">3 Model Architecture</h2>
+    <p id="p-enc">Most competitive neural sequence transduction models have an <span class="term" data-k="encdec">encoder-decoder structure</span>. The encoder maps an input sequence of symbol representations to a sequence of continuous representations.</p>
+
+    <h2>3.2 Attention</h2>
+    <p id="p-attn" style="margin-top: 44px;"><span class="pick sel" id="pA" data-sec="§3.2">An attention function can be described as mapping a query and a set of key-value pairs to an output, where the query, keys, values, and output are all vectors.</span> The output is computed as a weighted sum of the values.</p>
+
+    <p><span class="pick" id="pB" data-sec="§3.2.1">We call our particular attention "Scaled Dot-Product Attention".</span> We compute the dot products of the query with all keys, divide each by √d<sub>k</sub>, and apply a softmax function to obtain the weights on the values.</p>
+
+    <p id="p-mha">Instead of performing a single attention function, we found it beneficial to use <span class="term" data-k="mha">multi-head attention</span> to jointly attend to information from different representation subspaces. <span class="tag">↔ Fig 1</span></p>
+
+    <p id="p-pos">Since our model contains no recurrence, we add <span class="term" data-k="pos">positional encodings</span> to the input embeddings.</p>
+
+    <div id="fig1">
+      <div class="fig">
+        <div data-p="p-pos">Input +<br>Position</div>
+        <div data-p="p-mha">Multi-Head<br>Attention</div>
+        <div data-p="p-attn">Scaled<br>Dot-Product</div>
+        <div data-p="p-enc">Encoder /<br>Decoder</div>
+      </div>
+      <p class="cap">Figure 1 · Click a block to see the text that describes it</p>
+    </div>
+
+    <h2 id="s-res">6 Results</h2>
+    <div class="ph" style="height:120px; font-family:Arial">Table 2</div>
+    <p style="">The Transformer achieves 28.4 BLEU on WMT 2014 English-to-German, improving over the existing best results.</p>
+
+    <!-- selection toolbar -->
+    <div class="toolbar" id="toolbar" style="top: 371px; left: 64px;">
+      <span onclick="doHighlight()">Highlight</span><span onclick="openNote(false)">Note</span><span onclick="doExplain()" class="on">Explain</span><span onclick="doAsk()">Ask</span>
+    </div>
+
+    <!-- note window -->
+    <div class="win hidden" id="noteWin">
+      <div class="win-head"><span id="noteTitle">New note</span><span onclick="closeNote()" style="cursor:pointer">✕</span></div>
+      <div class="win-body">
+        <div class="quote" id="noteQuote"></div>
+        <div class="input" id="noteText" contenteditable="true" style="height:72px; color:#000">Why divide by √dk? Ask in class.</div>
+        <p style="margin-right: 0px; margin-bottom: 4px; margin-left: 0px;" class="hint">Label</p>
+        <span class="chip">Key idea</span><span class="chip on">Question</span><span class="chip">Method</span>
+        <div class="right" style="margin-top:8px">
+          <span class="btn sm" onclick="closeNote(); doAsk()">Ask AI</span>
+          <span class="btn sm" onclick="closeNote()">Cancel</span>
+          <span class="btn sm dark" onclick="saveNote()">Save</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Side panel -->
+  <div class="side">
+    <div class="row" style="align-items:center; margin-bottom:16px">
+      <b class="f">AI help</b>
+      <div class="seg"><span class="on">On</span><span>Off</span></div>
+    </div>
+    <div class="tabs"><span data-t="explain" class="on">Explain</span><span data-t="ask">Ask</span><span data-t="notes">Notes</span></div>
+
+    <!-- Explain -->
+    <div id="t-explain">
+      <div id="expEmpty" class="dash hint hidden">Select text or click a dashed word to get an explanation. AI only helps when you ask.</div>
+      <div id="expBody" class="">
+        <p class="hint">You selected:</p>
+        <div class="quote" id="expQuote">"An attention function can be described as mapping a query and a set of key-value pairs to …"</div>
+        <div class="row" style="align-items:center; margin:10px 0">
+          <span class="f hint">Length</span>
+          <div class="seg"><span class="on">Short</span><span>Long</span></div>
+        </div>
+        <div class="box" id="expText">Attention is like a soft lookup. The <b>query</b> is compared with each <b>key</b>. Better matches give their <b>value</b> more weight. The output is the weighted mix.</div>
+        <p class="hint">From the paper (click to check):</p>
+        <div id="expSrc"><span class="src" onclick="flash('p-attn')">§3.2 ¶1 ↗</span><span class="src" onclick="flash('fig1')">Fig 1 ↗</span></div>
+        <div class="row" style="margin-top:16px; gap:6px">
+          <span class="btn sm">Simpler</span><span class="btn sm">Give an example</span><span class="btn sm" onclick="saveExplain()">+ Save to notes</span>
+        </div>
+        <hr style="margin:24px 0 16px">
+        <p class="hint">Follow-up question</p>
+        <div class="input" onclick="doAsk()">Ask about this part…</div>
+      </div>
+    </div>
+
+    <!-- Ask -->
+    <div id="t-ask" class="hidden">
+      <p class="hint">Asking about:</p>
+      <div class="quote" id="askQuote">The whole paper</div>
+      <div class="box" style="padding:12px; margin-top:12px"><b>You:</b> Why divide by √d<sub>k</sub>?</div>
+      <div class="box" style="padding:12px"><b>AI:</b> Without it, dot products get large. Softmax then gives almost all weight to one key, and learning slows down.
+        <br><span class="src" onclick="flash('pB')">§3.2.1 ¶2 ↗</span></div>
+      <div class="input" style="height:60px">Type your question…</div>
+      <p style="margin-top:8px" class="right"><span class="btn sm dark">Send</span></p>
+    </div>
+
+    <!-- Notes -->
+    <div id="t-notes" class="hidden">
+      <div class="seg" style="margin-bottom:12px"><span class="on">All</span><span>Key idea</span><span>Question</span></div>
+      <div id="notesList">
+        <div class="box" style="padding:12px">
+          <p class="hint">§3 · Saved from AI</p>
+          <p>Encoder reads input, decoder writes output.</p>
+          <span class="hint"><u onclick="flash('p-enc')" style="cursor:pointer">Go to text</u></span>
+        </div>
+        <div class="box" style="padding:12px">
+          <p class="hint">Abstract · Question</p>
+          <p>How is this faster than RNNs?</p>
+          <span class="hint"><u onclick="flash('pZ')" style="cursor:pointer">Go to text</u> · <u onclick="doAsk()" style="cursor:pointer">Ask AI</u></span>
+        </div>
+      </div>
+      <p class="hint">How to: select text → <b>Highlight</b> or <b>Note</b>. Notes also show in Review.</p>
+      <span class="btn sm" onclick="toast('Notes exported as Markdown')">Export notes</span>
+    </div>
+  </div>
+</div>
+
+<!-- Paper settings window -->
+<div class="overlay hidden" id="settings">
+  <div class="modal">
+    <div class="win-head"><span>Settings for this paper</span><span onclick="closeSettings()" style="cursor:pointer">✕</span></div>
+    <div style="padding:20px">
+      <div class="q">
+        <div class="q-title">What do you want from this paper?</div>
+        <span class="chip on">Get the main idea</span><span class="chip">Learn how it works</span><span class="chip">Ideas for my work</span><span class="chip">Worth reading?</span>
+      </div>
+      <div class="q">
+        <div class="q-title">How well do you know this topic?</div>
+        <div class="seg"><span>New</span><span class="on">Some</span><span>Expert</span></div>
+      </div>
+      <div class="q">
+        <div class="q-title">How much time do you have?</div>
+        <div class="seg"><span>15 min</span><span class="on">30 min</span><span>1 hour+</span></div>
+      </div>
+      <div class="q">
+        <div class="q-title">AI help</div>
+        <div class="opt"><span class="check on"></span> Use my preferences</div>
+        <p class="hint">Short answers · Plain words · Only when I ask — <a href="preferences.html"><u>edit defaults</u></a></p>
+      </div>
+      <div class="right">
+        <span class="btn" onclick="closeSettings()">Cancel</span>
+        <span class="btn dark" onclick="closeSettings(); toast('Reading plan updated')">Save</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+
+</body></html>

@@ -1,0 +1,303 @@
+/**
+ * Reading blocks (PLAN.md §5.5). Original sentences are <span data-sid="S0412">; AI-written
+ * sentences carry data-gid and the source ids they came from, so selection, notes and
+ * citations (M4) can always anchor to the original paper.
+ */
+import { useState } from 'react'
+import type { Figure, Paragraph, Section } from '../../api/client'
+import { sectionLabel } from '../../lib/papers'
+import type { Block, GenSentence } from '../../lib/render'
+import { markTerms, type TermMarks } from './markTerms'
+import { useReaderOptional } from './ReaderContext'
+import { showReference, useSourceIndex } from './SourceIndex'
+
+export function SectionHeading({ section }: { section: Section }) {
+  const Tag = section.level <= 1 ? 'h2' : 'h3'
+  return (
+    <Tag
+      id={section.id}
+      data-block
+      data-section={section.id}
+      className={`scroll-mt-6 font-bold ${section.level <= 1 ? 'mt-10 mb-3 text-lg' : 'mt-7 mb-2 text-base'}`}
+    >
+      {sectionLabel(section)}
+    </Tag>
+  )
+}
+
+/** Original sentences, with hard words marked (first mention per section). */
+export function SentenceSpans({ ids, marks }: { ids: string[]; marks?: TermMarks }) {
+  const idx = useSourceIndex()
+  const hl = useReaderOptional()?.highlighted
+  return (
+    <>
+      {ids.map((id, i) => (
+        <span key={id}>
+          <span data-sid={id} id={id} className={`rounded-[2px] transition-colors ${hl?.has(id) ? 'pm-hl' : 'hover:bg-[var(--hl-note)]'}`}>
+            {markTerms(idx.sentences.get(id)?.text ?? '', idx, marks?.get(id))}
+          </span>
+          {i < ids.length - 1 ? ' ' : ''}
+        </span>
+      ))}
+    </>
+  )
+}
+
+export function ParagraphBlock({ paragraph, marks, onExpand, expanding }: { paragraph: Paragraph; marks?: TermMarks; onExpand?: () => void; expanding?: boolean }) {
+  const common = {
+    'data-pid': paragraph.id,
+    'data-block': true,
+    'data-section': paragraph.section_id,
+    'data-anchor': paragraph.sentence_ids[0],
+  }
+  if (paragraph.kind === 'footnote') {
+    return (
+      <p {...common} className="mb-2 text-xs text-muted">
+        <SentenceSpans ids={paragraph.sentence_ids} />
+      </p>
+    )
+  }
+  return (
+    <div {...common} className="group relative mb-3">
+      {onExpand && (
+        <button
+          type="button"
+          onClick={onExpand}
+          disabled={expanding}
+          title="Explain this paragraph in simpler terms"
+          className="absolute -left-[4.5rem] top-0.5 w-16 border border-line bg-bg px-1 py-0.5 text-[11px] opacity-0 transition-opacity hover:bg-surface focus:opacity-100 group-hover:opacity-100 disabled:opacity-100"
+        >
+          {expanding ? '✦ …' : '✦ Expand'}
+        </button>
+      )}
+      <p className={`leading-[1.75] ${paragraph.kind === 'list_item' ? 'pl-5 -indent-3' : ''}`}>
+        {paragraph.kind === 'list_item' && <span aria-hidden>•&nbsp;&nbsp;</span>}
+        <SentenceSpans ids={paragraph.sentence_ids} marks={marks} />
+      </p>
+    </div>
+  )
+}
+
+export function FigureBlock({ figure, paperId }: { figure: Figure; paperId: number }) {
+  const [showImage, setShowImage] = useState(!figure.table_markdown)
+  const src = figure.image ? `/api/papers/${paperId}/figures/${figure.image}` : null
+
+  if (figure.kind === 'equation') {
+    return src ? (
+      <div id={figure.id} data-section={figure.section_id} className="my-4 flex justify-center">
+        <img src={src} alt="Equation" className="max-h-24 max-w-full bg-white p-1" style={{ width: (figure.width ?? 400) / 2.2 }} />
+      </div>
+    ) : null
+  }
+
+  return (
+    <figure id={figure.id} data-block data-section={figure.section_id} data-anchor={figure.caption_sentence_ids[0]} className="group/fig relative my-7 scroll-mt-6">
+      <FigureActions figure={figure} />
+      {figure.kind === 'table' && figure.table_markdown && (
+        <div className="mb-2 flex justify-end gap-2 text-xs">
+          <button className={`link ${!showImage ? 'font-bold' : 'text-muted'}`} onClick={() => setShowImage(false)}>
+            Table
+          </button>
+          {src && (
+            <button className={`link ${showImage ? 'font-bold' : 'text-muted'}`} onClick={() => setShowImage(true)}>
+              Original image
+            </button>
+          )}
+        </div>
+      )}
+      {showImage && src ? (
+        <div className="flex justify-center">
+          <img src={src} alt={figure.label ?? 'Figure'} loading="lazy" className="max-w-full bg-white p-2" style={{ width: Math.min((figure.width ?? 800) / 2, 640) }} />
+        </div>
+      ) : (
+        figure.table_markdown && <MarkdownTable md={figure.table_markdown} />
+      )}
+      {figure.caption && (
+        <figcaption className="mx-auto mt-3 max-w-xl text-center text-xs leading-relaxed text-muted">
+          {figure.caption_sentence_ids.length ? <SentenceSpans ids={figure.caption_sentence_ids} /> : figure.caption}
+        </figcaption>
+      )}
+    </figure>
+  )
+}
+
+/** Whole-figure actions (cropping a region is a later TODO, PLAN.md §12.6). */
+function FigureActions({ figure }: { figure: Figure }) {
+  const reader = useReaderOptional()
+  if (!reader) return null
+  const anchor = {
+    kind: 'figure' as const,
+    figure_id: figure.id,
+    sentence_ids: figure.caption_sentence_ids,
+    quote: figure.label ?? (figure.kind === 'table' ? 'Table' : 'Figure'),
+    section_id: figure.section_id ?? null,
+    term: null,
+    note_id: null,
+  }
+  const btn = 'border-r border-line px-2.5 py-1 last:border-r-0 hover:bg-surface'
+  return (
+    <div className="pop absolute right-0 top-0 z-10 flex text-xs opacity-0 transition-opacity focus-within:opacity-100 group-hover/fig:opacity-100">
+      {reader.aiOn && (
+        <>
+          <button type="button" className={btn} onClick={() => reader.openExplain(anchor)}>
+            Explain {figure.kind === 'table' ? 'table' : 'figure'}
+          </button>
+          <button type="button" className={btn} onClick={() => reader.openAsk(anchor)}>
+            Ask about it
+          </button>
+        </>
+      )}
+      <button type="button" className={btn} onClick={() => reader.openNote(anchor)}>
+        Note
+      </button>
+    </div>
+  )
+}
+
+// ---------------- AI-written blocks ----------------
+
+/** One AI sentence (its sources show via "↗ Original"). Flags warn about weak grounding. */
+function GenSentenceSpan({ s, marks }: { s: GenSentence; marks?: TermMarks }) {
+  const idx = useSourceIndex()
+  const hl = useReaderOptional()?.highlighted
+  const highlighted = !!hl && s.src.some((x) => hl.has(x))
+  const noSource = s.flags.includes('no_source')
+  const checkNumbers = s.flags.includes('check_numbers')
+  return (
+    <span>
+      <span
+        data-gid={s.id}
+        data-srcs={s.src.join(' ')}
+        className={`rounded-[2px] transition-colors ${highlighted ? 'pm-hl' : 'hover:bg-[var(--hl-note)]'} ${noSource ? 'underline decoration-dotted decoration-muted underline-offset-4' : ''}`}
+      >
+        {markTerms(s.text, idx, marks?.get(s.id))}
+      </span>
+      {checkNumbers && (
+        <sup className="ml-0.5 cursor-help text-[11px] text-muted" title="A number here wasn't found in the cited sentences. Check it against the original.">
+          ?
+        </sup>
+      )}
+    </span>
+  )
+}
+
+function GenSentences({ sentences, marks }: { sentences: GenSentence[]; marks?: TermMarks }) {
+  return (
+    <>
+      {sentences.map((s, i) => (
+        <span key={s.id}>
+          <GenSentenceSpan s={s} marks={marks} />
+          {i < sentences.length - 1 ? ' ' : ''}
+        </span>
+      ))}
+    </>
+  )
+}
+
+/** "↗ Original": expand the cited source sentences inline (PLAN.md §5.5 source links). */
+function ShowOriginal({ sentences }: { sentences: GenSentence[] }) {
+  const [open, setOpen] = useState(false)
+  const idx = useSourceIndex()
+  const ids = [...new Set(sentences.flatMap((s) => s.src))].sort()
+  if (ids.length === 0) return null
+  return (
+    <>
+      <button type="button" className="ml-1 whitespace-nowrap text-[11px] text-muted underline-offset-2 hover:underline" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        {open ? '↙ Hide original' : '↗ Original'}
+      </button>
+      {open && (
+        <span className="my-2 block border-l-2 border-line bg-surface px-3 py-2 text-sm leading-relaxed">
+          <span className="mb-1 block label">Original text · {idx.sentenceLabel(ids[0])}</span>
+          {ids.map((id) => (
+            <span key={id} className="mr-1">
+              {idx.sentences.get(id)?.text}
+            </span>
+          ))}
+          <button type="button" className="mt-1 block text-[11px] text-muted underline" onClick={() => showReference(ids)}>
+            Jump to it in the paper
+          </button>
+        </span>
+      )}
+    </>
+  )
+}
+
+export function GeneratedBlock({ block, marks, onRemove }: { block: Block; marks?: TermMarks; onRemove?: () => void }) {
+  const anchorProps = { 'data-block': true, 'data-srcs': [...new Set(block.sentences.flatMap((s) => s.src))].join(' '), 'data-anchor': block.sentences[0]?.src[0] }
+  if (block.type === 'expansion') {
+    return (
+      <aside {...anchorProps} className="-mt-1 mb-4 border-l-2 border-line-soft py-0.5 pl-3 text-sm italic leading-relaxed text-muted">
+        <span className="mr-1.5 not-italic label">{block.origin === 'user' ? '✦ You asked' : '✦ AI'}</span>
+        <GenSentences sentences={block.sentences} marks={marks} />
+        <ShowOriginal sentences={block.sentences} />
+        {onRemove && (
+          <button type="button" className="ml-2 not-italic text-[11px] hover:text-fg" aria-label="Remove this explanation" onClick={onRemove}>
+            ✕
+          </button>
+        )}
+      </aside>
+    )
+  }
+  if (block.type === 'key_points') {
+    return (
+      <ul {...anchorProps} className="mb-3 list-disc space-y-1 pl-6 leading-[1.75]">
+        {block.sentences.map((s) => (
+          <li key={s.id}>
+            <GenSentences sentences={[s]} marks={marks} />
+            <ShowOriginal sentences={[s]} />
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  return (
+    <p {...anchorProps} className="mb-3 leading-[1.75]">
+      <GenSentences sentences={block.sentences} marks={marks} />
+      <ShowOriginal sentences={block.sentences} />
+    </p>
+  )
+}
+
+/** Minimal GitHub-style pipe-table renderer for parser-extracted tables. */
+export function MarkdownTable({ md }: { md: string }) {
+  const rows = md
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith('|'))
+    .map((l) =>
+      l
+        .replace(/^\||\|$/g, '')
+        .split('|')
+        .map((c) => c.trim()),
+    )
+  if (rows.length === 0) return null
+  const isSep = (r: string[]) => r.every((c) => /^:?-{2,}:?$/.test(c) || c === '')
+  const header = rows[0]
+  const body = rows.slice(1).filter((r) => !isSep(r))
+  return (
+    <div className="overflow-x-auto">
+      <table className="mx-auto border-collapse text-xs">
+        <thead>
+          <tr>
+            {header.map((c, i) => (
+              <th key={i} className="border-b-2 border-line px-2 py-1 text-left font-bold">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {body.map((r, i) => (
+            <tr key={i} className="border-b border-line-soft">
+              {r.map((c, j) => (
+                <td key={j} className="px-2 py-1 align-top">
+                  {c}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

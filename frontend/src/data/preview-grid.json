@@ -1,0 +1,470 @@
+{
+ "sample": {
+  "title": "A paper on attention-based language models",
+  "passage": "We replace recurrent layers with self-attention, which relates every token in a sequence to every other token in a single step. Because these comparisons do not depend on each other, they can be computed in parallel, cutting training time substantially. To retain word order, we add positional encodings to the input embeddings. On two translation benchmarks, the resulting model outperforms prior systems while using a fraction of the compute.",
+  "selection": "To retain word order, we add positional encodings to the input embeddings."
+ },
+ "render": {
+  "expanded": {
+   "new": {
+    "plain": [
+     {
+      "kind": "original",
+      "text": "We replace recurrent layers with self-attention, which relates every token in a sequence to every other token in a single step."
+     },
+     {
+      "kind": "added",
+      "text": "A “token” is a piece of text, like a word or part of a word. “Self-attention” means the model looks at all the tokens in the same sentence and decides which ones matter to each other."
+     },
+     {
+      "kind": "original",
+      "text": "Because these comparisons do not depend on each other, they can be computed in parallel, cutting training time substantially."
+     },
+     {
+      "kind": "added",
+      "text": "“In parallel” means doing many calculations at the same time instead of one after another. This can make training much faster."
+     },
+     {
+      "kind": "original",
+      "text": "To retain word order, we add positional encodings to the input embeddings."
+     },
+     {
+      "kind": "added",
+      "text": "Self-attention by itself does not know which word came first or last. Positional encodings are extra signals added to tell the model each token’s place in the sentence."
+     },
+     {
+      "kind": "original",
+      "text": "On two translation benchmarks, the resulting model outperforms prior systems while using a fraction of the compute."
+     },
+     {
+      "kind": "added",
+      "text": "A “benchmark” is a standard test used to compare models. “Compute” means the amount of computer power needed."
+     }
+    ],
+    "examples": [
+     {
+      "kind": "original",
+      "text": "We replace recurrent layers with self-attention, which relates every token in a sequence to every other token in a single step."
+     },
+     {
+      "kind": "added",
+      "text": "A “token” is a piece of text, like a word or part of a word. Self-attention lets the model compare words directly—for example, in “the cat because it was hungry,” it can connect “it” to “cat” without reading through the sentence one word at a time."
+     },
+     {
+      "kind": "original",
+      "text": "Because these comparisons do not depend on each other, they can be computed in parallel, cutting training time substantially."
+     },
+     {
+      "kind": "added",
+      "text": "“In parallel” means doing many calculations at once, like several people each comparing different word pairs at the same time instead of one person doing all comparisons in order."
+     },
+     {
+      "kind": "original",
+      "text": "To retain word order, we add positional encodings to the input embeddings."
+     },
+     {
+      "kind": "added",
+      "text": "Self-attention by itself does not automatically know whether a word came first or last. Positional encodings are extra signals added to each word representation, like labels saying “this is word 1,” “this is word 2,” and so on."
+     },
+     {
+      "kind": "original",
+      "text": "On two translation benchmarks, the resulting model outperforms prior systems while using a fraction of the compute."
+     },
+     {
+      "kind": "added",
+      "text": "A translation benchmark is a standard test for comparing systems, such as translating the same set of English sentences into German. “Compute” means the amount of processing power and time needed to train or run the model."
+     }
+    ],
+    "math": [
+     {
+      "kind": "original",
+      "text": "We replace recurrent layers with self-attention, which relates every token in a sequence to every other token in a single step."
+     },
+     {
+      "kind": "added",
+      "text": "A recurrent layer reads tokens one after another, so token 5 is processed after token 4. Self-attention instead computes relationships between pairs of tokens directly: for a sequence of length n, it can form n × n token-to-token comparisons."
+     },
+     {
+      "kind": "original",
+      "text": "Because these comparisons do not depend on each other, they can be computed in parallel, cutting training time substantially."
+     },
+     {
+      "kind": "added",
+      "text": "“In parallel” means many comparisons can run at the same time on hardware such as GPUs, rather than waiting for earlier positions to finish. This is a major reason attention-based models can train faster than recurrent models on long sequences."
+     },
+     {
+      "kind": "original",
+      "text": "To retain word order, we add positional encodings to the input embeddings."
+     },
+     {
+      "kind": "added",
+      "text": "Self-attention by itself does not know whether a word came first or later, because it compares all positions symmetrically. Positional encodings are extra vectors added to word embeddings so the model gets information like “this is position 1” or “this is position 7.”"
+     },
+     {
+      "kind": "original",
+      "text": "On two translation benchmarks, the resulting model outperforms prior systems while using a fraction of the compute."
+     },
+     {
+      "kind": "added",
+      "text": "A translation benchmark is a standard dataset and evaluation setup for comparing machine translation systems. “A fraction of the compute” means the model achieved better results while requiring much less processing power or training cost than earlier approaches."
+     }
+    ]
+   },
+   "some": {
+    "plain": [
+     {
+      "kind": "original",
+      "text": "We replace recurrent layers with self-attention, which relates every token in a sequence to every other token in a single step."
+     },
+     {
+      "kind": "added",
+      "text": "Recurrent layers read text step by step, while self-attention lets each word look directly at all the other words at once."
+     },
+     {
+      "kind": "original",
+      "text": "Because these comparisons do not depend on each other, they can be computed in parallel, cutting training time substantially."
+     },
+     {
+      "kind": "original",
+      "text": "To retain word order, we add positional encodings to the input embeddings."
+     },
+     {
+      "kind": "added",
+      "text": "Self-attention by itself does not know which word came first, so positional encodings add information about each word’s place in the sentence."
+     },
+     {
+      "kind": "original",
+      "text": "On two translation benchmarks, the resulting model outperforms prior systems while using a fraction of the compute."
+     }
+    ],
+    "examples": [
+     {
+      "kind": "original",
+      "text": "We replace recurrent layers with self-attention, which relates every token in a sequence to every other token in a single step."
+     },
+     {
+      "kind": "added",
+      "text": "In a sentence like “The animal didn’t cross the street because it was tired,” self-attention lets the model compare “it” directly with words like “animal” and “street” at once."
+     },
+     {
+      "kind": "original",
+      "text": "Because these comparisons do not depend on each other, they can be computed in parallel, cutting training time substantially."
+     },
+     {
+      "kind": "added",
+      "text": "Unlike an RNN that processes words one after another, this is more like checking all word-pair relationships on a spreadsheet at the same time."
+     },
+     {
+      "kind": "original",
+      "text": "To retain word order, we add positional encodings to the input embeddings."
+     },
+     {
+      "kind": "added",
+      "text": "This gives the model information such as “this word is first” or “this word comes after that one,” since self-attention by itself does not know the order of tokens."
+     },
+     {
+      "kind": "original",
+      "text": "On two translation benchmarks, the resulting model outperforms prior systems while using a fraction of the compute."
+     }
+    ],
+    "math": [
+     {
+      "kind": "original",
+      "text": "We replace recurrent layers with self-attention, which relates every token in a sequence to every other token in a single step."
+     },
+     {
+      "kind": "added",
+      "text": "Unlike an RNN, which processes positions sequentially, self-attention forms pairwise interactions between positions directly; for a length-n sequence, this is essentially an n × n set of token-to-token scores."
+     },
+     {
+      "kind": "original",
+      "text": "Because these comparisons do not depend on each other, they can be computed in parallel, cutting training time substantially."
+     },
+     {
+      "kind": "original",
+      "text": "To retain word order, we add positional encodings to the input embeddings."
+     },
+     {
+      "kind": "added",
+      "text": "Self-attention by itself is permutation-invariant: without extra position information, swapping two tokens would not inherently tell the model which came first. Positional encodings add a position-dependent vector to each token embedding so the model can use order."
+     },
+     {
+      "kind": "original",
+      "text": "On two translation benchmarks, the resulting model outperforms prior systems while using a fraction of the compute."
+     }
+    ]
+   },
+   "expert": {
+    "plain": [
+     {
+      "kind": "original",
+      "text": "We replace recurrent layers with self-attention, which relates every token in a sequence to every other token in a single step."
+     },
+     {
+      "kind": "original",
+      "text": "Because these comparisons do not depend on each other, they can be computed in parallel, cutting training time substantially."
+     },
+     {
+      "kind": "original",
+      "text": "To retain word order, we add positional encodings to the input embeddings."
+     },
+     {
+      "kind": "original",
+      "text": "On two translation benchmarks, the resulting model outperforms prior systems while using a fraction of the compute."
+     }
+    ],
+    "examples": [
+     {
+      "kind": "original",
+      "text": "We replace recurrent layers with self-attention, which relates every token in a sequence to every other token in a single step."
+     },
+     {
+      "kind": "original",
+      "text": "Because these comparisons do not depend on each other, they can be computed in parallel, cutting training time substantially."
+     },
+     {
+      "kind": "original",
+      "text": "To retain word order, we add positional encodings to the input embeddings."
+     },
+     {
+      "kind": "added",
+      "text": "Concretely, without such encodings, the tokens in “dog bites man” and “man bites dog” would be indistinguishable to a permutation-invariant attention layer except for their content."
+     },
+     {
+      "kind": "original",
+      "text": "On two translation benchmarks, the resulting model outperforms prior systems while using a fraction of the compute."
+     }
+    ],
+    "math": [
+     {
+      "kind": "original",
+      "text": "We replace recurrent layers with self-attention, which relates every token in a sequence to every other token in a single step."
+     },
+     {
+      "kind": "original",
+      "text": "Because these comparisons do not depend on each other, they can be computed in parallel, cutting training time substantially."
+     },
+     {
+      "kind": "original",
+      "text": "To retain word order, we add positional encodings to the input embeddings."
+     },
+     {
+      "kind": "added",
+      "text": "Formally, this injects position information by using representations of the form x_i = e_i + p_i, since self-attention alone is permutation equivariant over token positions absent such signals."
+     },
+     {
+      "kind": "original",
+      "text": "On two translation benchmarks, the resulting model outperforms prior systems while using a fraction of the compute."
+     }
+    ]
+   }
+  },
+  "summarized": {
+   "new": {
+    "plain": [
+     {
+      "kind": "summary",
+      "text": "The model removes older step-by-step recurrent layers and uses self-attention instead, which lets each word compare itself with all the other words at once."
+     },
+     {
+      "kind": "summary",
+      "text": "Because these comparisons can happen at the same time, training is much faster."
+     },
+     {
+      "kind": "summary",
+      "text": "Since self-attention does not automatically know word order, the model adds position information to each word’s input representation."
+     },
+     {
+      "kind": "summary",
+      "text": "On two translation tests, this model beats earlier systems while using much less computing power."
+     }
+    ],
+    "examples": [
+     {
+      "kind": "summary",
+      "text": "The model removes recurrent layers, which normally read words one after another, and instead uses self-attention: each word can look at every other word at once, like “bank” checking nearby words such as “river” or “money” to understand its meaning."
+     },
+     {
+      "kind": "summary",
+      "text": "Because all these word-to-word checks can happen at the same time, training is much faster."
+     },
+     {
+      "kind": "summary",
+      "text": "Since self-attention alone does not know word order, the model adds positional encodings—extra signals that tell it whether a word is first, second, third, and so on."
+     },
+     {
+      "kind": "summary",
+      "text": "On two translation tests, this model beats earlier systems while using much less computing power."
+     }
+    ],
+    "math": [
+     {
+      "kind": "summary",
+      "text": "The paper replaces recurrent layers, which process tokens one after another, with self-attention, where each token directly compares itself with every other token in the sequence in one step."
+     },
+     {
+      "kind": "summary",
+      "text": "Since these pairwise comparisons are independent, they can run in parallel, making training much faster."
+     },
+     {
+      "kind": "summary",
+      "text": "Because self-attention alone does not know token order, the model adds positional encodings—extra vectors that mark each token’s position—to the input embeddings."
+     },
+     {
+      "kind": "summary",
+      "text": "On two translation benchmarks, this model performs better than earlier systems while using much less computation."
+     }
+    ]
+   },
+   "some": {
+    "plain": [
+     {
+      "kind": "summary",
+      "text": "We replace recurrent layers with self-attention, letting each token look at all other tokens in the sequence at once."
+     },
+     {
+      "kind": "summary",
+      "text": "Since these lookups can run at the same time, training becomes much faster."
+     },
+     {
+      "kind": "summary",
+      "text": "Because self-attention alone does not know word order, we add position information to the word embeddings."
+     },
+     {
+      "kind": "summary",
+      "text": "On two translation tests, the model beats earlier systems while using much less computing power."
+     }
+    ],
+    "examples": [
+     {
+      "kind": "summary",
+      "text": "We replace recurrent layers with self-attention, so each word can directly compare with every other word at once—for example, a pronoun can look straight at the noun it refers to."
+     },
+     {
+      "kind": "summary",
+      "text": "Because these comparisons are independent, the model can compute them in parallel, which greatly reduces training time."
+     },
+     {
+      "kind": "summary",
+      "text": "Since self-attention alone does not know word order, we add positional encodings to the word embeddings to mark where each token appears."
+     },
+     {
+      "kind": "summary",
+      "text": "On two translation benchmarks, this model beats earlier systems while using much less compute."
+     }
+    ],
+    "math": [
+     {
+      "kind": "summary",
+      "text": "We replace recurrence with self-attention, so each token can directly compare with all other tokens in the sequence in one step."
+     },
+     {
+      "kind": "summary",
+      "text": "These pairwise attention computations are independent and therefore parallelizable, which substantially reduces training time."
+     },
+     {
+      "kind": "summary",
+      "text": "Since self-attention alone has no built-in notion of order, we add positional encodings to the input embeddings."
+     },
+     {
+      "kind": "summary",
+      "text": "On two translation benchmarks, this model beats prior systems while using much less compute."
+     }
+    ]
+   },
+   "expert": {
+    "plain": [
+     {
+      "kind": "summary",
+      "text": "The model replaces recurrence with self-attention, so each token can directly compare with all others and those comparisons run in parallel."
+     },
+     {
+      "kind": "summary",
+      "text": "Positional encodings are added so the model still knows word order."
+     },
+     {
+      "kind": "summary",
+      "text": "On two translation benchmarks, it beats earlier systems while using much less compute."
+     }
+    ],
+    "examples": [
+     {
+      "kind": "summary",
+      "text": "The model replaces recurrence with self-attention, letting each token attend to all others in one parallelizable step—for example, a verb can directly compare with both its subject and distant object."
+     },
+     {
+      "kind": "summary",
+      "text": "Since self-attention alone has no sequence order, positional encodings are added to token embeddings."
+     },
+     {
+      "kind": "summary",
+      "text": "On two translation benchmarks, this architecture beats previous systems while requiring much less compute."
+     }
+    ],
+    "math": [
+     {
+      "kind": "summary",
+      "text": "The model replaces recurrence with self-attention, computing all pairwise token interactions in parallel rather than sequentially."
+     },
+     {
+      "kind": "summary",
+      "text": "Positional encodings are added to preserve order information, and on two translation benchmarks the model beats prior systems with substantially less compute."
+     }
+    ]
+   }
+  }
+ },
+ "explain": {
+  "short": {
+   "new": {
+    "plain": "The model looks at all words at once, so it does not naturally know which word came first or last. “Positional encodings” are extra number patterns added to each word’s representation to tell the model where that word is in the sentence.",
+    "examples": "Self-attention sees words all at once, so it does not naturally know their order. “Positional encodings” are extra number patterns added to each word’s vector, marking position: for example, showing that “dog bites man” differs from “man bites dog.”",
+    "math": "Self-attention treats input words as a set, so it does not inherently know that word 1 comes before word 2. A positional encoding is a vector p_i for position i, added to each word embedding x_i, giving x_i + p_i, so order information is included."
+   },
+   "some": {
+    "plain": "Self-attention looks at all words at once, so it does not naturally know which word came first. Positional encodings are extra number patterns added to each word’s vector, giving the model a clue about the word’s place in the sentence.",
+    "examples": "Self-attention sees words as a set, so it needs extra information about position. A positional encoding is a numeric tag added to each word vector, like marking “the” as word 1 and “cat” as word 2, helping distinguish “dog bites man” from “man bites dog.”",
+    "math": "Self-attention alone is permutation-invariant: shuffling tokens would not inherently change their relationships. So each token embedding x_i is modified with a position vector p_i, often as x_i + p_i. This lets the model distinguish “dog bites man” from “man bites dog.”"
+   },
+   "expert": {
+    "plain": "Self-attention alone treats the input like a bag of words: it can compare all words, but it does not inherently know their order. So each word vector is given an added position signal, letting the model distinguish “dog bites man” from “man bites dog.”",
+    "examples": "Self-attention alone is permutation-invariant: “dog bites man” and “man bites dog” expose the same tokens. Positional encodings add position-specific vectors to embeddings, so “dog at index 1” differs from “dog at index 3,” letting attention use order information.",
+    "math": "Self-attention is permutation-equivariant without position information: shuffling tokens would shuffle outputs identically. Adding a vector p_i to each token embedding x_i, using z_i = x_i + p_i, lets attention scores depend on content and position, so order-sensitive relations become representable."
+   }
+  },
+  "medium": {
+   "new": {
+    "plain": "The model looks at all words in a sentence at once, rather than reading them one by one. This is fast, but it creates a problem: word order matters. “Dog bites man” and “Man bites dog” use the same words but mean different things. An “input embedding” is a list of numbers that represents a word so the computer can work with it. “Positional encodings” are extra numbers added to each word’s representation to tell the model where the word is in the sentence: first, second, third, and so on. This helps the model understand both the words and their order.",
+    "examples": "The model reads words as “embeddings”: lists of numbers that represent meaning, such as “cat” being closer to “dog” than to “airplane.” But self-attention looks at all words at once, so by itself it does not naturally know the order of words. For example, “dog bites man” and “man bites dog” contain the same words but mean very different things. “Positional encodings” are extra number patterns added to each word’s embedding to mark its place in the sentence: first word, second word, third word, and so on. This gives the model both meaning and order information.",
+    "math": "Self-attention looks at all words at once, so by itself it does not know whether a word came first, second, or later. For example, “dog bites man” and “man bites dog” contain the same tokens but mean different things because of order. An input embedding is a vector representing a token’s meaning, say x_i for the token at position i. A positional encoding is another vector p_i that represents the position i. The model uses x_i + p_i as input, so each word representation contains both meaning and location. This gives the attention mechanism access to word order."
+   },
+   "some": {
+    "plain": "Self-attention looks at all words at once, so by itself it does not naturally know which word came first, second, or last. For example, “dog bites man” and “man bites dog” contain the same words but mean different things because of order. An input embedding is the model’s numeric version of a word. A positional encoding is extra numeric information that marks where that word appears in the sentence. By adding this position information to each word’s embedding, the model gets both meanings: what the word is and where it is. This helps it understand sentence structure.",
+    "examples": "Self-attention sees all words at once, so it does not naturally know which word came first, second, or last. Positional encodings are extra numerical patterns added to each word’s embedding to mark its location in the sentence. For example, in “the dog bit the man” versus “the man bit the dog,” the same words appear, but their positions change the meaning. A positional encoding helps the model distinguish these cases by giving “dog” a different position signal when it is the second word versus the fifth. These signals can be fixed mathematical patterns or learned vectors.",
+    "math": "Self-attention by itself is permutation-invariant: if you shuffle the input tokens, the attention mechanism has no built-in notion that one token was first, second, or last. Positional encodings fix this by adding a position-dependent vector to each token embedding. If token \\(x_i\\) has embedding \\(e_i \\in \\mathbb{R}^d\\), the model uses \\(e_i + p_i\\), where \\(p_i\\) encodes position \\(i\\). Thus the same word gets a different representation depending on where it appears. These \\(p_i\\) vectors can be learned parameters or fixed sinusoidal patterns, allowing the model to distinguish order and relative placement."
+   },
+   "expert": {
+    "plain": "Self-attention sees the input as a set of tokens it can compare all at once, so by itself it has no built-in sense of which word came first, second, or last. The model therefore adds a small position signal to each word’s embedding before attention starts. This signal marks where the word sits in the sentence, so “dog bites man” can be distinguished from “man bites dog.” The subtle point is that order is not handled by a separate recurrent process; it is folded directly into the same vector that represents word meaning, letting attention use content and position together.",
+    "examples": "Self-attention alone is permutation-invariant: if “dog bites man” and “man bites dog” contain the same token embeddings, attention has no built-in notion of which came first. Positional encodings inject that missing index information by adding a position-specific vector to each word embedding before attention. For example, the embedding for “dog” at position 1 becomes word(dog)+pos(1), while “dog” at position 3 becomes word(dog)+pos(3). This lets attention distinguish subjects from objects, nearby from distant words, and phrase order. The subtle point is that order is not handled by recurrence anymore; it is supplied explicitly as input features.",
+    "math": "Self-attention is permutation-equivariant: without extra information, permuting the input tokens simply permutes the output states, so the model cannot know whether a word occurred first, last, or adjacent to another. Positional encodings break this symmetry by adding a position-dependent vector to each token embedding: if token \\(x_i\\) has embedding \\(e(x_i)\\), the layer input is \\(z_i = e(x_i) + p_i\\), where \\(p_i\\) encodes position \\(i\\). Thus attention scores depend on both content and position. In the original Transformer, \\(p_i\\) is fixed sinusoidal, enabling the model to infer relative offsets via linear structure."
+   }
+  },
+  "long": {
+   "new": {
+    "plain": "The sentence means: the model needs a way to know the order of words in a sentence, so the researchers add extra position information to each word’s numeric representation.\n\nIn older language models, words were often read one after another, from left to right. Because of that, the model naturally knew that “dog bites man” is different from “man bites dog.” But in this paper’s approach, the model uses “self-attention,” which looks at all words at once and compares them to each other. That is faster, but it creates a problem: if the model only sees a bag of word meanings, it may not know which word came first, second, third, and so on.\n\nAn “input embedding” is a list of numbers that represents a word. For example, the word “cat” is turned into numbers that capture something about its meaning and use. A “positional encoding” is another list of numbers that tells the model where the word is in the sentence.\n\nSo, if the word “cat” appears as the first word, its embedding gets position information for “first.” If it appears as the fifth word, it gets different position information. Adding this lets the model understand both what each word means and where it appears.",
+    "examples": "This sentence explains how the model keeps track of the order of words in a sentence.\n\nIn older recurrent neural networks, word order was built in naturally: the model read words one at a time, from left to right or right to left. For example, in “the dog chased the cat,” it would see “the,” then “dog,” then “chased,” and so on. The order was part of the process.\n\nSelf-attention works differently. It looks at all words at once and compares each word with every other word. This is faster, but by itself it does not automatically know which word came first, second, or third. Without order information, “dog bites man” and “man bites dog” could look too similar, even though they mean very different things.\n\nAn “input embedding” is a vector: a list of numbers representing a word’s meaning. For example, the word “dog” might be turned into numbers capturing that it is related to animals, pets, and nouns.\n\nA “positional encoding” is extra numerical information added to that word vector to indicate the word’s position in the sentence. So the model receives both what the word is and where it appears. For example, “dog” in position 2 gets a different combined representation than “dog” in position 5.",
+    "math": "This sentence addresses a problem created by replacing recurrent layers with self-attention. In a recurrent neural network, words are processed one after another, so the model naturally knows that “dog bites man” and “man bites dog” have different orders. Pure self-attention, however, looks at all tokens at once. By itself, it treats the input more like a set of words than an ordered sentence, unless order information is added separately.\n\nAn input embedding is a vector representation of a token. For example, the word “cat” might be represented by a vector x_i ∈ R^d at position i. A positional encoding is another vector p_i ∈ R^d that represents the token’s position in the sequence: first word, second word, third word, etc. The model uses their sum:\n\nz_i = x_i + p_i.\n\nSo the same word receives a different final input vector depending on where it appears. For example, “cat” in position 2 uses x_cat + p_2, while “cat” in position 5 uses x_cat + p_5.\n\nThese positional encodings can be learned parameters or fixed functions such as sine and cosine waves. Either way, they give the attention mechanism access to word-order information while still allowing all tokens to be processed in parallel."
+   },
+   "some": {
+    "plain": "Self-attention looks at all the words in a sentence at once and compares them to each other. This is powerful, but by itself it does not naturally know the order of the words. For example, “dog bites man” and “man bites dog” contain the same words, but the order changes the meaning completely. A model needs some way to know which word came first, second, third, and so on.\n\n“Input embeddings” are the model’s basic numeric representations of words or tokens. Since the model works with numbers, each token is turned into a list of numbers that captures something about its meaning.\n\n“Positional encodings” are extra numeric signals added to those word representations to mark where each token is in the sentence. You can think of them like position tags: this word is at position 1, this one is at position 2, etc. They are not usually simple labels, but patterns of numbers that the model can learn to use.\n\nSo the sentence means: since self-attention alone does not automatically track word order, the researchers add extra position information to each word’s numeric representation. This lets the model consider both what each word is and where it appears in the sentence.",
+    "examples": "Self-attention looks at all words in a sentence at once, but by itself it does not naturally know the order of those words. For example, the sentences “the dog chased the cat” and “the cat chased the dog” contain the same words, but the meaning changes because the positions change. If the model only saw word embeddings—vectors representing words—it would have a harder time distinguishing these two sequences based on order alone.\n\n“Positional encodings” are extra numerical patterns added to each word’s embedding to tell the model where that word appears in the sequence. Think of them like seat numbers attached to words: “the” is in position 1, “dog” is in position 2, “chased” is in position 3, and so on. The model receives both the word’s meaning and its location.\n\nFor example, the embedding for “dog” is modified differently when “dog” appears as the second word versus the fifth word. This lets self-attention learn relationships such as “the verb usually comes after the subject” or “an adjective often appears before the noun it describes.”\n\nSo the sentence means: since the model removed recurrent layers, which process words in order, it must add explicit position information so word order is not lost.",
+    "math": "Self-attention by itself is permutation-invariant with respect to token order: if you shuffle the input tokens, the attention mechanism has no built-in notion that one token used to be first and another third. It compares token content, not position. So the model needs an extra signal telling it where each token occurs in the sequence.\n\nLet a token at position i have an embedding x_i ∈ R^d. A positional encoding is a vector p_i ∈ R^d that depends on the position i. The model uses\n\nz_i = x_i + p_i\n\nas the input representation instead of x_i alone. Now the representation contains both lexical information, from x_i, and order information, from p_i.\n\nIn the original Transformer, these p_i vectors were sinusoidal, for example\n\np_i[2k] = sin(i / 10000^{2k/d}),\np_i[2k+1] = cos(i / 10000^{2k/d}).\n\nDifferent dimensions vary at different frequencies, so nearby and distant positions can be distinguished. The sinusoidal structure also makes relative offsets easier to infer: positions i and i+r have encodings related by predictable phase shifts.\n\n“Add” is important: positional encodings are not separate tokens. They are combined directly with word embeddings, so every later attention comparison can use both what a word is and where it appears."
+   },
+   "expert": {
+    "plain": "Self-attention by itself does not know which word came first, second, or last. It sees a set of token vectors and compares them with each other, but the comparison operation is largely insensitive to the original order unless order information is put into the vectors somehow. So the model adds an extra signal to each token embedding that marks that token’s position in the sentence.\n\n“Input embeddings” are the usual learned vectors for the words or subword tokens. “Positional encodings” are vectors of the same size, one for each position. Adding them means the vector for a token is changed slightly depending on where it appears. So the word “bank” in position 2 and the same word in position 8 enter the model as different input vectors, even before attention starts.\n\nThe subtle point is that this does not hard-code grammar or a strict left-to-right process. It only gives the attention layers access to position, so they can learn patterns such as nearby words mattering more, verbs tending to follow subjects, or a word attending to the previous token. In the original Transformer, these encodings were sinusoidal rather than learned, which also made it possible to handle sequence lengths not seen exactly during training.",
+    "examples": "Self-attention by itself is permutation-equivariant: if you shuffle the input tokens, the mechanism has no inherent notion that one token came first, second, or tenth. It only sees a set of token vectors and compares them pairwise. So the model needs an explicit signal for position.\n\n“Add positional encodings to the input embeddings” means that each token representation is modified by adding a vector that represents its location in the sequence. For example, in “the cat sat,” the embedding for “cat” is not just the lexical vector for cat; it becomes:\n\ncat embedding + position-2 encoding.\n\nIf the same word appears elsewhere, as in “the black cat sat,” its representation becomes:\n\ncat embedding + position-3 encoding.\n\nThus the attention layers can distinguish the same token occurring in different places.\n\nThe subtle point is that this does not impose a recurrence or convolutional locality bias. It merely gives the attention mechanism coordinates. The model can then learn patterns such as “attend to the previous word,” “attend to the next verb,” or “compare tokens at similar relative offsets,” depending on the task.\n\nIn the original Transformer, these encodings were sinusoidal, so positions had structured continuous representations; learned position embeddings are another common variant. Either way, word order is injected before self-attention begins.",
+    "math": "Self-attention by itself is permutation-equivariant: if the input token embeddings are permuted, the output representations are permuted in the same way. Formally, for attention without positional information, a permutation matrix \\(P\\) gives \\(\\mathrm{Attn}(PX)=P\\,\\mathrm{Attn}(X)\\). Thus the mechanism can compare tokens, but it has no intrinsic notion that one token occurred before another, or that two tokens are adjacent.\n\nThe remedy is to inject position-dependent vectors into the token representations before attention is applied. If \\(x_i\\) is the embedding of the token at index \\(i\\), the model uses\n\\[\nz_i = x_i + p_i,\n\\]\nwhere \\(p_i\\) is a positional encoding for position \\(i\\). Attention then forms queries, keys, and values from \\(z_i\\), so content and position jointly affect attention scores:\n\\[\n\\alpha_{ij} \\propto \\exp\\left(\\frac{(z_i W_Q)(z_j W_K)^\\top}{\\sqrt d}\\right).\n\\]\n\nThe subtle point is that position is not stored in a separate control structure; it is embedded in the same vector space as lexical content and is therefore available to every layer through ordinary linear projections. In the original Transformer, these encodings were sinusoidal, with different frequencies across dimensions, enabling the model to infer relative offsets from combinations of absolute positions. Learned positional embeddings are a common alternative."
+   }
+  }
+ }
+}

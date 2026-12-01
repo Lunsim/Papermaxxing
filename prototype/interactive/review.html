@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Papermaxxing – Review</title>
+<link rel="stylesheet" href="style.css">
+<style>.quote { border-left: 3px solid #000; padding-left: 8px; color: #555; font-style: italic; }</style>
+</head>
+<body>
+<div class="nav">
+  <a class="logo" href="index.html">Papermaxxing</a>
+  <a href="index.html">Library</a>
+  <a href="review.html" class="on">Review</a>
+  <a href="preferences.html">My preferences</a>
+</div>
+
+<div class="page">
+  <div class="row" style="align-items:center; margin-bottom:24px">
+    <div class="f"><h1>Review</h1><p class="hint" style="margin:0">Attention Is All You Need · read 2 days ago</p></div>
+    <div class="input" style="width:220px">This paper ▾</div>
+  </div>
+
+  <div class="row">
+    <div class="box f">
+      <h3>1. Sum it up in your own words</h3>
+      <div class="input" style="height:110px">What problem? Main idea? Results?</div>
+      <p style="margin-top:12px"><span class="btn" onclick="document.getElementById('aiSum').classList.remove('hidden')">Compare with AI</span></p>
+      <div class="dash grey hidden" id="aiSum">
+        <b>AI key points</b>
+        <p style="margin-top:6px">• Uses only attention, no RNNs. <span class="hint">§3</span></p>
+        <p>• Multi-head attention looks at many relations at once. <span class="hint">§3.2</span></p>
+        <p>• Better results, less training time. <span class="hint">§6</span></p>
+        <p class="hint">You missed: training time.</p>
+      </div>
+    </div>
+
+    <div class="box f">
+      <h3>2. Quick quiz <span class="hint">(2 of 5)</span></h3>
+      <p>Why does the model need positional encodings?</p>
+      <div class="opt"><span class="radio"></span> To make the model smaller</div>
+      <div class="opt"><span class="radio on"></span> Attention does not know word order</div>
+      <div class="opt"><span class="radio"></span> To decode faster</div>
+      <div class="box grey" style="margin:12px 0 0; padding:12px">✓ Correct. <a class="hint" href="reader.html?state=source"><u>Source: §3.5 ↗</u></a></div>
+      <p style="margin-top:12px"><span class="btn dark">Next</span></p>
+    </div>
+  </div>
+
+  <h2>3. My notes</h2>
+  <div class="item"><span class="hint" style="width:70px">Key idea</span><div class="f"><div class="quote">"An attention function can be described as mapping a query…"</div>Q/K/V = like a lookup table.</div><a class="btn sm" href="reader.html?state=notes">Go to text</a></div>
+  <div class="item"><span class="hint" style="width:70px">Question</span><div class="f">Why divide by √dk? Ask in class.</div><a class="btn sm" href="reader.html?state=ask">Ask AI</a></div>
+  <div class="item"><span class="hint" style="width:70px">From AI</span><div class="f">Encoder reads input, decoder writes output.</div><a class="btn sm" href="reader.html?state=notes">Go to text</a></div>
+
+  <h2>4. Concepts from this paper</h2>
+  <span class="chip">Self-attention</span><span class="chip">Multi-head attention</span><span class="chip">Positional encoding</span>
+  <span class="hint">· Also in: RT-2</span>
+
+  <p class="right" style="margin-top:32px">
+    <span class="btn" onclick="toast('Notes exported as Markdown')">Export notes</span>
+    <span class="btn dark" onclick="toast('Reminder set for Nov 10')">Remind me in 3 days</span>
+  </p>
+</div>
+<div id="toast" class="toast hidden"></div>
+<script>
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),1800);}
+if(new URLSearchParams(location.search).get('state')==='compare')document.getElementById('aiSum').classList.remove('hidden');
+</script>
+</body>
+</html>

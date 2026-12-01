@@ -1,0 +1,26 @@
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+backend/.venv/
+backend/.env
+backend/data/
+.pytest_cache/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Large study files (share separately)
+*.pptx
+frontend/test-results/
+frontend/playwright-report/
+
+# Team documents (share separately)
+Papermaxxing stage 1.pdf
+# Python tool caches
+.ruff_cache/

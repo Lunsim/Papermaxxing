@@ -1,0 +1,15 @@
+# Prices used to compute llm_calls.cost_usd (PLAN.md §6.2.2).
+# USD per 1M tokens. Copy the numbers from your provider's pricing page.
+# Bump `version` whenever you change prices; each llm_calls row records the version it used.
+# Models missing here get cost_usd = NULL (tokens are still recorded, so cost can be recomputed later).
+
+version: "2026-11-30-unset"
+
+models:
+  # "openai/your-model-id":
+  #   input: 0.00          # per 1M input tokens
+  #   cached_input: 0.00   # per 1M cached input tokens
+  #   output: 0.00         # per 1M output tokens (includes reasoning tokens)
+  # "fake/fake-model": { input: 0, cached_input: 0, output: 0 }
+
+web_search_per_call: 0.00
