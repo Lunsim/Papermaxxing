@@ -51,6 +51,30 @@ test('empty states: library list, Ask tab with no conversations', async () => {
   await expect(page.getByText(/No conversations yet/)).toBeVisible()
 })
 
+test('click a sentence to open actions without selecting text', async () => {
+  const sentence = page.locator('article div[data-pid] [data-sid]').filter({ hasNot: page.locator('button') }).nth(1)
+  await sentence.scrollIntoViewIfNeeded()
+  await sentence.evaluate((el) => {
+    window.getSelection()?.removeAllRanges()
+  })
+  const point = await sentence.evaluate((el) => {
+    const rect = el.getClientRects()[0]
+    return { x: rect.left + Math.min(rect.width / 2, 20), y: rect.top + rect.height / 2 }
+  })
+  await page.mouse.click(point.x, point.y)
+  const actions = page.getByRole('toolbar', { name: 'Selection actions' })
+  await expect(actions.getByRole('button', { name: 'Highlight' })).toBeVisible()
+  await expect(actions.getByRole('button', { name: 'Note' })).toBeVisible()
+  await expect(actions.getByRole('button', { name: 'Explain' })).toBeVisible()
+  await expect(actions.getByRole('button', { name: 'Ask' })).toBeVisible()
+  await actions.getByRole('button', { name: 'Highlight' }).click()
+  await expect(sentence).toHaveClass(/pm-hl/)
+  await page.mouse.click(point.x, point.y)
+  await actions.getByRole('button', { name: 'Unhighlight' }).click()
+  await expect(sentence).not.toHaveClass(/pm-hl/)
+  await expect(actions).toHaveCount(0)
+})
+
 test('keyboard: H highlights the selection, ? shows shortcuts, J jumps to the next section', async () => {
   const sentence = page.locator('article div[data-pid] [data-sid]').nth(2)
   await selectText(sentence)

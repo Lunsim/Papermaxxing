@@ -1,20 +1,21 @@
 /**
  * Selection toolbar (Figma: Highlight / Note / Explain / Ask, PLAN.md §5.5).
- * Select any text in the paper — original or AI-written — and it becomes an Anchor
- * pointing at the source sentences it covers.
+ * Click a sentence or select any text in the paper — original or AI-written —
+ * to create an Anchor pointing at the source sentences it covers.
  */
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useAddHighlight, useHighlights, useRemoveHighlights, type Anchor } from '../../lib/interactions'
 import { plainKey } from '../../lib/shortcuts'
-import { anchorFromSelection } from './selection'
+import { anchorFromSelection, anchorFromSentence } from './selection'
 import { toast } from '../../lib/toast'
 import { useReader } from './ReaderContext'
 
-type Sel = { anchor: Anchor; x: number; y: number; words: number }
+type Sel = { anchor: Anchor; x: number; top: number; bottom: number }
 
 export function SelectionToolbar({ rootRef }: { rootRef: RefObject<HTMLElement | null> }) {
   const reader = useReader()
   const [sel, setSel] = useState<Sel | null>(null)
+  const toolbarRef = useRef<HTMLDivElement>(null)
   const { data: highlights } = useHighlights(reader.readingId)
   const add = useAddHighlight(reader.readingId)
   const remove = useRemoveHighlights(reader.readingId)
@@ -22,27 +23,56 @@ export function SelectionToolbar({ rootRef }: { rootRef: RefObject<HTMLElement |
   useEffect(() => {
     const root = rootRef.current
     if (!root) return
-    const onUp = () =>
-      setTimeout(() => {
-        const anchor = anchorFromSelection(root)
-        if (!anchor) return setSel(null)
-        const rect = window.getSelection()!.getRangeAt(0).getBoundingClientRect()
-        setSel({ anchor, x: rect.left + rect.width / 2, y: rect.top, words: anchor.quote.split(' ').length })
-      }, 10)
-    const onDown = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest('[data-selection-toolbar]')) setSel(null)
+    let timer: number | undefined
+    const dismiss = () => {
+      window.clearTimeout(timer)
+      setSel(null)
     }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSel(null)
-    const onScroll = () => setSel(null)
+    const interactive = (target: EventTarget | null) =>
+      target instanceof Element && !!target.closest('button, a, input, textarea, select, [role="dialog"], [data-selection-toolbar]')
+    const onUp = (e: MouseEvent) => {
+      if (e.button !== 0 || interactive(e.target)) return
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        const anchor = anchorFromSelection(root)
+        if (!anchor) return // a normal click is handled separately, not dismissed here
+        const rect = window.getSelection()!.getRangeAt(0).getBoundingClientRect()
+        setSel({ anchor, x: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom })
+      }, 10)
+    }
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || interactive(e.target) || !(e.target instanceof Element)) return
+      // Keep a precise drag or double-click selection instead of replacing it with a whole sentence.
+      const selection = window.getSelection()
+      if (selection && !selection.isCollapsed && selection.toString().trim()) return
+      const sentence = e.target.closest<HTMLElement>('[data-sid], [data-gid]')
+      if (!sentence || !root.contains(sentence)) return
+      const anchor = anchorFromSentence(sentence)
+      if (!anchor) return
+      window.clearTimeout(timer)
+      // A sentence can wrap over several lines. Place the menu by the line actually clicked.
+      const rect = Array.from(sentence.getClientRects()).find((r) => e.clientY >= r.top && e.clientY <= r.bottom)
+        ?? sentence.getBoundingClientRect()
+      setSel({ anchor, x: e.clientX, top: rect.top, bottom: rect.bottom })
+    }
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target instanceof Element && e.target.closest('[data-selection-toolbar]'))) dismiss()
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') dismiss() }
     root.addEventListener('mouseup', onUp)
+    root.addEventListener('click', onClick)
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
-    root.addEventListener('scroll', onScroll, { passive: true, capture: true })
+    root.addEventListener('scroll', dismiss, { passive: true, capture: true })
+    window.addEventListener('resize', dismiss)
     return () => {
+      window.clearTimeout(timer)
       root.removeEventListener('mouseup', onUp)
+      root.removeEventListener('click', onClick)
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey)
-      root.removeEventListener('scroll', onScroll, { capture: true })
+      root.removeEventListener('scroll', dismiss, { capture: true })
+      window.removeEventListener('resize', dismiss)
     }
   }, [rootRef])
 
@@ -61,6 +91,17 @@ export function SelectionToolbar({ rootRef }: { rootRef: RefObject<HTMLElement |
     return () => document.removeEventListener('keydown', onKey)
   }, [sel])
 
+  // Keep the shared toolbar within the viewport, including for sentences near the top edge.
+  useLayoutEffect(() => {
+    const el = toolbarRef.current
+    if (!el || !sel) return
+    const { width, height } = el.getBoundingClientRect()
+    const left = Math.max(8, Math.min(sel.x - width / 2, window.innerWidth - width - 8))
+    const top = sel.top - height - 8 >= 8 ? sel.top - height - 8 : sel.bottom + 8
+    el.style.left = `${left}px`
+    el.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`
+  })
+
   if (!sel) return null
   const covering = (highlights ?? []).filter((h) => h.anchor.sentence_ids.some((id) => sel.anchor.sentence_ids.includes(id)))
   const allHighlighted = sel.anchor.sentence_ids.every((id) => reader.highlighted.has(id))
@@ -72,11 +113,11 @@ export function SelectionToolbar({ rootRef }: { rootRef: RefObject<HTMLElement |
   const btn = 'px-3 py-1.5 hover:bg-surface border-r border-line last:border-r-0'
   return (
     <div
+      ref={toolbarRef}
       data-selection-toolbar
       role="toolbar"
       aria-label="Selection actions"
-      className="pop fixed z-40 flex -translate-x-1/2 -translate-y-full text-xs"
-      style={{ left: sel.x, top: sel.y - 8 }}
+      className="pop fixed z-40 flex max-w-[calc(100vw-16px)] flex-wrap text-xs"
     >
       {allHighlighted && covering.length ? (
         <button
