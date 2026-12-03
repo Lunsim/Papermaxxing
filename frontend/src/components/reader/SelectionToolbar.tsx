@@ -10,7 +10,7 @@ import { anchorFromSelection, anchorFromSentence } from './selection'
 import { toast } from '../../lib/toast'
 import { useReader } from './ReaderContext'
 
-type Sel = { anchor: Anchor; x: number; top: number; bottom: number }
+type Sel = { anchor: Anchor; x: number; top: number; bottom: number; sentence?: HTMLElement }
 
 export function SelectionToolbar({ rootRef }: { rootRef: RefObject<HTMLElement | null> }) {
   const reader = useReader()
@@ -53,7 +53,7 @@ export function SelectionToolbar({ rootRef }: { rootRef: RefObject<HTMLElement |
       // A sentence can wrap over several lines. Place the menu by the line actually clicked.
       const rect = Array.from(sentence.getClientRects()).find((r) => e.clientY >= r.top && e.clientY <= r.bottom)
         ?? sentence.getBoundingClientRect()
-      setSel({ anchor, x: e.clientX, top: rect.top, bottom: rect.bottom })
+      setSel({ anchor, x: e.clientX, top: rect.top, bottom: rect.bottom, sentence })
     }
     const onDown = (e: MouseEvent) => {
       if (!(e.target instanceof Element && e.target.closest('[data-selection-toolbar]'))) dismiss()
@@ -89,6 +89,15 @@ export function SelectionToolbar({ rootRef }: { rootRef: RefObject<HTMLElement |
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
+  }, [sel])
+
+  // Only the clicked DOM sentence stays grey while the action menu is open.
+  // This is separate from a saved yellow highlight, and does not affect other sentences with the same sources.
+  useLayoutEffect(() => {
+    const sentence = sel?.sentence
+    if (!sentence) return
+    sentence.setAttribute("data-sentence-selected", "true")
+    return () => sentence.removeAttribute("data-sentence-selected")
   }, [sel])
 
   // Keep the shared toolbar within the viewport, including for sentences near the top edge.

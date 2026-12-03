@@ -163,7 +163,7 @@ your asides appear right after the sentence they explain.
 - Pick only sentences this reader would find hard, given their familiarity. Experts may need none.
 - Each aside: at most 3 short sentences (under 60 words) of background, intuition or an example, using {_style(ctx)}. Do not repeat the sentence.
 - after_sentence_id: the ID of the sentence the aside follows (must be one of this section's IDs).
-- src: the sentence IDs the aside explains or relies on.
+- src: the sentence IDs the aside explains or relies on. Put IDs only in src, never in the prose text.
 - At most {limit} asides.
 
 SECTION:
@@ -178,7 +178,7 @@ def _task_summarized(ctx: TaskContext, p: dict) -> str:
     return f"""Rewrite the section "{p['title']}" as a shorter, simpler version for this reader: {size}.
 - Keep the subsection structure: start each kept subsection with a block of kind "heading" whose heading_section_id is that subsection's heading id
   (heading blocks have no sentences). Use heading_section_id "" for non-heading blocks.
-- Every sentence must list src: the IDs of the original sentences it is based on (from this section). Keep numbers and names exact.
+- Every sentence must list src: the IDs of the original sentences it is based on (from this section). Put IDs only in src, never in prose. Keep numbers and names exact.
 - Pitch it at the reader's familiarity; use {_style(ctx)}.
 - show_figures: ids of figures/tables/equations from this section that should appear right after this block (each at most once), else [].
 
@@ -188,7 +188,7 @@ SECTION:
 
 def _task_skip_note(ctx: TaskContext, p: dict) -> str:
     return f"""The reader's plan skips the section "{p['title']}". In 1–2 short sentences, say what this section covers, so the reader knows what they're skipping.
-Cite src IDs from the section.
+Cite IDs from the section in src only, never in prose.
 
 SECTION:
 {p['text']}"""
@@ -196,7 +196,7 @@ SECTION:
 
 def _task_expand_paragraph(ctx: TaskContext, p: dict) -> str:
     return f"""The reader clicked "Expand" on this paragraph from section "{p['title']}". Write 2–4 sentences that make it easier to understand:
-background, intuition or an example, using {_style(ctx)}. Don't just restate it. Cite src IDs (from the paragraph or elsewhere in the paper).
+background, intuition or an example, using {_style(ctx)}. Don't just restate it. Cite IDs (from the paragraph or elsewhere in the paper) only in src, never in prose.
 
 PARAGRAPH:
 {p['text']}"""
@@ -221,19 +221,31 @@ register(TaskSpec("extract_terms", _Terms, _task_terms, layers=("paper",), schem
 # ---------------------------------------------------------------- validation
 
 _NUM = re.compile(r"\d+(?:[.,]\d+)?")
+# Internal sentence IDs are metadata, not numerical claims or reader-facing prose.
+_INLINE_SOURCE_IDS = re.compile(r"\[\s*S\d{4,}(?:\s*[,;]\s*S\d{4,})*\s*\]")
+
+
+def _clean_generated_text(text: str) -> tuple[str, list[str]]:
+    inline_ids = [sid for match in _INLINE_SOURCE_IDS.finditer(text) for sid in re.findall(r"S\d{4,}", match.group())]
+    if not inline_ids:
+        return text.strip(), []
+    cleaned = _INLINE_SOURCE_IDS.sub("", text)
+    cleaned = re.sub(r"[ \t]+", " ", cleaned)
+    cleaned = re.sub(r" +([.,;:!?])", r"\1", cleaned).strip()
+    return cleaned, inline_ids
 
 
 def make_sentences(raw: list[_RawSentence], *, source_texts: dict[str, str], allowed: set[str], id_prefix: str) -> list[GenSentence]:
     out = []
     for i, r in enumerate(raw):
-        text = r.text.strip()
+        text, inline_ids = _clean_generated_text(r.text)
         if not text:
             continue
-        src = [x for x in dict.fromkeys(r.src) if x in source_texts]
+        src = [x for x in dict.fromkeys(r.src + inline_ids) if x in source_texts]
         flags: list = []
         if not src:
             flags.append("no_source")
-        basis = " ".join(source_texts[x] for x in src) if src else " ".join(source_texts[x] for x in allowed)
+        basis = " ".join(source_texts[x] for x in src) if src else " ".join(source_texts[x] for x in allowed if x in source_texts)
         if any(n not in basis for n in _NUM.findall(text)):
             flags.append("check_numbers")
         out.append(GenSentence(id=f"{id_prefix}-{i}", text=text, src=src, flags=flags))
@@ -565,9 +577,32 @@ def terms_for(paper_id: int, eff: EffectiveSettings, prefs: Preferences) -> tupl
 
 # ---------------------------------------------------------------- output
 
+def _readable_block(raw: dict, source_texts: dict[str, str], allowed: set[str]) -> Block:
+    """Repair legacy inline citations on read, without changing saved IDs or making API calls."""
+    block = Block.model_validate(raw)
+    for sentence in block.sentences:
+        text, inline_ids = _clean_generated_text(sentence.text)
+        if not inline_ids:
+            continue
+        sentence.text = text
+        sentence.src = [sid for sid in dict.fromkeys(sentence.src + inline_ids) if sid in source_texts]
+        basis = " ".join(source_texts[sid] for sid in sentence.src) if sentence.src else " ".join(
+            source_texts[sid] for sid in allowed if sid in source_texts
+        )
+        sentence.flags = [flag for flag in sentence.flags if flag not in ("no_source", "check_numbers")]
+        if not sentence.src:
+            sentence.flags.append("no_source")
+        if any(n not in basis for n in _NUM.findall(text)):
+            sentence.flags.append("check_numbers")
+    return block
+
+
 def render_out(db: Session, reading: Reading, rv: RenderVersion) -> RenderOut:
     source = storage.load_source(reading.paper_id)
-    titles = {g.id: g.title for g in section_groups(source)} if source else {}
+    groups = section_groups(source) if source else []
+    titles = {g.id: g.title for g in groups}
+    group_ids = {g.id: set(g.sentence_ids) for g in groups}
+    source_texts = {sentence.id: sentence.text for sentence in source.sentences} if source else {}
     rows = db.scalars(select(RenderSectionRow).where(RenderSectionRow.render_version_id == rv.id).order_by(RenderSectionRow.ord)).all()
     prefs = _prefs(db, reading.user_id)
     snap = EffectiveSettings.model_validate(rv.settings_snapshot)
@@ -590,7 +625,7 @@ def render_out(db: Session, reading: Reading, rv: RenderVersion) -> RenderOut:
         stale=stale, previous_id=prev,
         sections=[
             RenderSection(section_id=r.section_id, title=titles.get(r.section_id, r.section_id), action=r.action, status=r.status,  # type: ignore[arg-type]
-                          collapsed=r.collapsed, blocks=[Block.model_validate(b) for b in r.blocks], error=r.error)
+                          collapsed=r.collapsed, blocks=[_readable_block(b, source_texts, group_ids.get(r.section_id, set())) if source else Block.model_validate(b) for b in r.blocks], error=r.error)
             for r in rows
         ],
         terms=terms, terms_status=terms_status,  # type: ignore[arg-type]

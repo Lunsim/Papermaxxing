@@ -132,5 +132,9 @@ body {
 /* Highlighted source sentences */
 .pm-hl { background-color: var(--hl-mark); }
 
+/* Temporary sentence selection while its action toolbar is open. Keep saved highlights yellow. */
+[data-sentence-selected="true"]:not(.pm-hl) { background-color: var(--hl-note); }
+[data-sentence-selected="true"].pm-hl { box-shadow: 0 0 0 1px var(--line); }
+
 /* A reference clicked in an AI answer stays highlighted until you click elsewhere. */
 .pm-ref { background-color: var(--hl-select) !important; border-radius: 2px; box-shadow: 0 0 0 3px var(--hl-select); }

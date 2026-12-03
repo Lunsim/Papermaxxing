@@ -60,6 +60,35 @@ def test_make_sentences_validates_sources_and_numbers():
     assert out[2].src == [] and "no_source" in out[2].flags
 
 
+def test_inline_citations_are_not_displayed_or_treated_as_numbers():
+    texts = {"S0144": "We reach 28.4 BLEU.", "S0145": "We use a baseline."}
+    raw = [
+        _RawSentence(text="They reach 28.4 BLEU [S0144].", src=["S0144"]),
+        _RawSentence(text="They use a baseline [S0145; S0144].", src=[]),
+        _RawSentence(text="They reach 99 BLEU [S0144].", src=[]),
+        _RawSentence(text="Unknown [S9999].", src=[]),
+        _RawSentence(text="Prior work [12] uses a baseline [S0145].", src=[]),
+    ]
+    out = rendering.make_sentences(raw, source_texts=texts, allowed=set(texts), id_prefix="g")
+    assert out[0].text == "They reach 28.4 BLEU." and out[0].flags == []
+    assert out[1].text == "They use a baseline." and out[1].src == ["S0145", "S0144"]
+    assert out[1].flags == []
+    assert out[2].flags == ["check_numbers"]
+    assert out[3].src == [] and out[3].flags == ["no_source"]
+    assert "[12]" in out[4].text
+
+    # A previously cached explanation should also be repaired without regenerating it.
+    legacy = {"id": "b", "type": "expansion", "sentences": [
+        {"id": "old", "text": raw[0].text, "src": ["S0144"], "flags": ["check_numbers"]},
+        {"id": "old2", "text": raw[2].text, "src": ["S0144"], "flags": ["check_numbers"]},
+    ]}
+    block = rendering._readable_block(legacy, texts, set(texts))
+    assert block.sentences[0].id == "old" and block.sentences[0].text == out[0].text
+    assert block.sentences[0].flags == []
+    assert block.sentences[1].flags == ["check_numbers"]
+    assert legacy["sentences"][0]["text"] == raw[0].text
+
+
 def test_expanded_inserts_asides_after_paragraphs():
     src = make_source(1)
     g = rendering.section_groups(src)[1]
