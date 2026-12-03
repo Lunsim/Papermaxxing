@@ -340,7 +340,8 @@ def create_render_version(db: Session, reading: Reading) -> RenderVersion:
     for i, g in enumerate(section_groups(source)):
         action = "skip" if g.id == "sec-front" else actions.get(g.id, "read")
         row = RenderSectionRow(render_version_id=rv.id, section_id=g.id, ord=i, action=action, collapsed=action == "skip")
-        if g.id == "sec-front" or (eff.presentation == "original" and action != "skip"):
+        # Original presentation never needs an AI-written skip note.
+        if g.id == "sec-front" or eff.presentation == "original":
             row.blocks = [b.model_dump() for b in original_blocks(g, source, _Ids(f"b{rv.id}-{g.id}"))]
             row.status = "ready"
         db.add(row)
@@ -425,7 +426,10 @@ def generate_section(row_id: int, force_ai: bool = False) -> None:
     error: str | None = None
 
     try:
-        if collapsed and not force_ai:
+        if eff.presentation == "original":
+            blocks = original_blocks(group, source, ids)
+            collapsed = False if force_ai else collapsed
+        elif collapsed and not force_ai:
             note = run_task("summarize_skipped", ctx, params)
             sents = make_sentences(note.sentences, source_texts=texts, allowed=set(group.sentence_ids), id_prefix=f"{ids.prefix}-n")
             blocks = [Block(id=ids(), type="skip_note", section_id=group.id, sentences=sents)] + original_blocks(group, source, ids)
@@ -569,6 +573,12 @@ def render_out(db: Session, reading: Reading, rv: RenderVersion) -> RenderOut:
     snap = EffectiveSettings.model_validate(rv.settings_snapshot)
     now = settings_svc.resolve(prefs, ReadingSettings.model_validate(reading.settings or {}))
     stale = any(getattr(snap, f) != getattr(now, f) for f in RENDER_FIELDS if f != "mark_hard_words")
+    # Older Original renders may contain generated skip notes or unfinished/error rows.
+    if snap.presentation == "original":
+        stale = stale or any(
+            row.status != "ready" or row.error or any(block.get("type") == "skip_note" for block in row.blocks)
+            for row in rows
+        )
     prev = db.scalars(
         select(RenderVersion.id).where(RenderVersion.reading_id == reading.id, RenderVersion.version < rv.version).order_by(RenderVersion.version.desc()).limit(1)
     ).first()

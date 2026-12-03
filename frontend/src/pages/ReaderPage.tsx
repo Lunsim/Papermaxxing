@@ -14,7 +14,7 @@ import { ThemeToggle } from '../components/ThemeToggle'
 import { useReading, useSource } from '../lib/papers'
 import { usePrefs } from '../lib/prefs'
 import { ACTION_ICON, ACTION_LABEL, type PlanOut, usePlan } from '../lib/reading'
-import { PRESENTATION_LABEL, type RenderOut, useActivateRender, useRender } from '../lib/render'
+import { PRESENTATION_LABEL, type RenderOut, useActivateRender, useRender, useRerender } from '../lib/render'
 import { plainKey } from '../lib/shortcuts'
 import { useHighlights, type Anchor, type Controls } from '../lib/interactions'
 import { useStreamingThread } from '../lib/useStreamingThread'
@@ -202,14 +202,24 @@ export function ReaderPage() {
 /** "Back to previous version" + "your settings changed since this version" (PLAN.md §6.7). */
 function VersionBanner({ readingId, render }: { readingId: number; render: RenderOut }) {
   const activate = useActivateRender(readingId)
-  if (!render.previous_id) return null
+  const rerender = useRerender(readingId)
+  if (!render.previous_id && !render.stale) return null
   return (
     <div className="flex shrink-0 items-center gap-3 border-b border-line-soft bg-surface px-6 py-1.5 text-xs">
       <span>
         Version {render.version} · {PRESENTATION_LABEL[render.presentation]} · {render.familiarity} familiarity
       </span>
+      {render.stale && (
+        <>
+          <span className="hint">This version is out of date. Apply your current settings to refresh it.</span>
+          <button className="link" disabled={rerender.isPending || activate.isPending} onClick={() => rerender.mutate(undefined)}>
+            {rerender.isPending ? 'Refreshing…' : 'Re-render with current settings'}
+          </button>
+          {rerender.isError && <span className="text-danger" role="alert">Couldn’t refresh this version. Try again.</span>}
+        </>
+      )}
       {render.previous_id && (
-        <button className="ml-auto link" disabled={activate.isPending} onClick={() => activate.mutate(render.previous_id!)}>
+        <button className="ml-auto link" disabled={activate.isPending || rerender.isPending} onClick={() => activate.mutate(render.previous_id!)}>
           ← Back to previous version
         </button>
       )}
