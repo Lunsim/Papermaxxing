@@ -82,35 +82,38 @@ function DefinitionCard({ term, onClose }: { term: Term; onClose: () => void }) 
           {relevel.isFetching ? <span className="animate-pulse hint">✦ Rewriting it {level === 'new' ? 'more simply' : 'more technically'}…</span> : text}
         </span>
         {relevel.isError && <span className="mt-1 block text-xs text-danger">{(relevel.error as Error).message}</span>}
-        <span className="mt-3 flex items-center gap-1.5">
-          <button type="button" aria-pressed={vote === 'helpful'} aria-label="Helpful" title="This explanation was helpful to me" className={thumb(vote === 'helpful')} onClick={() => giveFeedback('helpful')}>
-            👍
-          </button>
-          <button type="button" aria-pressed={vote === 'not_helpful'} aria-label="Not helpful" title="This explanation wasn't helpful to me" className={thumb(vote === 'not_helpful')} onClick={() => giveFeedback('not_helpful')}>
-            👎
-          </button>
-          <span className="ml-auto flex gap-1.5">
-            {reader?.aiOn && (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  onClose()
-                  reader.openAsk(termAnchor)
-                }}
-              >
-                Ask AI
-              </button>
-            )}
-            {reader && (
-              <button
-                type="button"
-                className="btn-primary btn-sm"
-                onClick={() => addNote.mutate({ anchor: termAnchor, label: 'key_idea', body: `${term.term}: ${text}`, origin: 'definition' }, { onSuccess: () => toast('Saved to notes') })}
-              >
-                Save to notes
-              </button>
-            )}
+        <span className="mt-3 block">
+          <span className="mb-1 block text-xs text-muted">Was this definition helpful?</span>
+          <span className="flex items-center gap-1.5">
+            <button type="button" aria-pressed={vote === 'helpful'} aria-label="Helpful" title="This explanation was helpful to me" className={thumb(vote === 'helpful')} onClick={() => giveFeedback('helpful')}>
+              👍
+            </button>
+            <button type="button" aria-pressed={vote === 'not_helpful'} aria-label="Not helpful" title="This explanation wasn't helpful to me" className={thumb(vote === 'not_helpful')} onClick={() => giveFeedback('not_helpful')}>
+              👎
+            </button>
+            <span className="ml-auto flex gap-1.5">
+              {reader?.aiOn && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    onClose()
+                    reader.openAsk(termAnchor)
+                  }}
+                >
+                  Ask AI
+                </button>
+              )}
+              {reader && (
+                <button
+                  type="button"
+                  className="btn-primary btn-sm"
+                  onClick={() => addNote.mutate({ anchor: termAnchor, label: 'key_idea', body: `${term.term}: ${text}`, origin: 'definition' }, { onSuccess: () => toast('Saved to notes') })}
+                >
+                  Save to notes
+                </button>
+              )}
+            </span>
           </span>
         </span>
         {vote === 'not_helpful' && !reason && (

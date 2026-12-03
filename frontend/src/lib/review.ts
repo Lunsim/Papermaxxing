@@ -38,6 +38,22 @@ export function answerQuestion(itemId: number, choice: number) {
   return unwrap(api.POST('/api/quiz/{item_id}/answer', { params: { path: { item_id: itemId } }, body: { choice } }))
 }
 
+export function useSavedQuestions(readingId: number) {
+  return useQuery({
+    queryKey: ['saved-questions', readingId],
+    queryFn: () => unwrap(api.GET('/api/readings/{reading_id}/quiz/saved', { params: { path: { reading_id: readingId } } })),
+  })
+}
+
+export function useSetQuestionSaved(readingId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ itemId, saved }: { itemId: number; saved: boolean }) =>
+      unwrap(api.PUT('/api/quiz/{item_id}/saved', { params: { path: { item_id: itemId } }, body: { saved } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['saved-questions', readingId] }),
+  })
+}
+
 export function useCompare(readingId: number) {
   const qc = useQueryClient()
   return useMutation({

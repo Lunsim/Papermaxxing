@@ -4,6 +4,7 @@
  * separate tabs with their purpose explained, plus notes and concepts.
  */
 import { useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { PageHeader } from '../components/ui/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/States'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -19,6 +20,8 @@ import {
   useOverview,
   useRemind,
   useReviewNotes,
+  useSavedQuestions,
+  useSetQuestionSaved,
   type AnswerOut,
   type CompareOut,
   type QuizQuestion,
@@ -175,7 +178,7 @@ function SourceChip({ ids, readingId, idx }: { ids: string[]; readingId: number;
   if (!ids.length || !idx) return null
   return (
     <Link to={`/read/${readingId}?ref=${ids.join(',')}`} className="ml-1 text-xs text-muted underline">
-      Source: {idx.sentenceLabel(ids[0]).split(' · ')[0]} ↗
+      Read relevant section: {idx.sentenceLabel(ids[0]).split(' · ')[0]} ↗
     </Link>
   )
 }
@@ -190,6 +193,10 @@ function Quiz({ readingId, scope, idx, stats }: { readingId: number; scope: stri
   const [result, setResult] = useState<AnswerOut | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [savedView, setSavedView] = useState(false)
+  const qc = useQueryClient()
+  const savedQuestions = useSavedQuestions(readingId)
+  const setSaved = useSetQuestionSaved(readingId)
 
   async function start(notes = onlyNotes) {
     setLoading(true)
@@ -200,6 +207,7 @@ function Quiz({ readingId, scope, idx, stats }: { readingId: number; scope: stri
       setI(0)
       setChoice(null)
       setResult(null)
+      setSavedView(false)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -207,17 +215,63 @@ function Quiz({ readingId, scope, idx, stats }: { readingId: number; scope: stri
     }
   }
 
+  function revisitSaved() {
+    setRound(savedQuestions.data ?? [])
+    setI(0)
+    setChoice(null)
+    setResult(null)
+    setSavedView(true)
+  }
+
+  function saveAndQuit() {
+    setRound(null)
+    setChoice(null)
+    setResult(null)
+    setSavedView(false)
+    toast('Quiz saved. You can continue with these questions later.')
+  }
+
+  function toggleSaved() {
+    if (!q) return
+    setSaved.mutate(
+      { itemId: q.id, saved: !q.saved },
+      {
+        onSuccess: (updated) => {
+          setRound((questions) => questions?.map((question) => (question.id === updated.id ? updated : question)) ?? null)
+          toast(updated.saved ? 'Question saved' : 'Question removed from saved questions')
+        },
+        onError: (e) => toast((e as Error).message),
+      },
+    )
+  }
+
+  async function checkAnswer() {
+    if (!q || choice == null) return
+    setResult(await answerQuestion(q.id, choice))
+    qc.invalidateQueries({ queryKey: ['review', readingId] })
+    qc.invalidateQueries({ queryKey: ['review-due'] })
+  }
+
   const q = round?.[i]
   return (
     <>
-      <p className="mb-3 hint">
-        <b className="text-fg">Check specific ideas.</b> 3 questions at a time; ones you get wrong come back sooner (spaced repetition).
-        {stats?.answered_questions ? ` So far: ${Math.round((stats.correct_rate ?? 0) * 100)}% right over ${stats.answered_questions} questions.` : ''}
-      </p>
+      <div className="mb-4 space-y-1.5 text-sm">
+        <p className="hint">
+          <b className="text-fg">Check specific ideas.</b> You’ll get 3 questions at a time; missed questions return sooner.
+        </p>
+        {stats?.answered_questions ? (
+          <p className="hint">
+            Your progress: <b className="text-fg">{Math.round((stats.correct_rate ?? 0) * 100)}% right</b> · {stats.answered_questions} question{stats.answered_questions === 1 ? '' : 's'} answered
+          </p>
+        ) : null}
+      </div>
       {!round && (
         <div className="flex flex-wrap items-center gap-3">
           <button className="btn-primary" disabled={loading} onClick={() => start()}>
             {loading ? 'Getting questions…' : 'Start 3 questions'}
+          </button>
+          <button className="btn" disabled={savedQuestions.isFetching || !savedQuestions.data?.length} onClick={revisitSaved}>
+            Revisit saved questions{savedQuestions.data?.length ? ` (${savedQuestions.data.length})` : ''}
           </button>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={onlyNotes} onChange={(e) => setOnlyNotes(e.target.checked)} className="accent-[var(--fg)]" />
@@ -228,7 +282,11 @@ function Quiz({ readingId, scope, idx, stats }: { readingId: number; scope: stri
       {error && <p className="mt-2 text-danger">{error}</p>}
       {round && round.length === 0 && (
         <p className="mt-2">
-          No questions here yet{onlyNotes ? ' — make some from your notes in the reader (Notes tab).' : '.'}{' '}
+          {savedView
+            ? 'No saved questions yet.'
+            : onlyNotes
+              ? 'No note-based questions are ready yet — make some from notes in the reader, or turn off the notes-only filter.'
+              : 'No questions are ready right now. Questions you already answered are scheduled for later; you can return when they are due or revisit saved questions.'}{' '}
           <button className="link" onClick={() => setRound(null)}>
             Back
           </button>
@@ -236,10 +294,15 @@ function Quiz({ readingId, scope, idx, stats }: { readingId: number; scope: stri
       )}
       {q && (
         <div>
-          <p className="mb-1 hint">
-            Question {i + 1} of {round!.length}
-            {q.origin === 'notes' && ' · from your notes'}
-          </p>
+          <div className="mb-1 flex items-center gap-2 hint">
+            <p className="flex-1">
+              {savedView ? 'Saved question' : `Question ${i + 1} of ${round!.length}`}
+              {q.origin === 'notes' && ' · from your notes'}
+            </p>
+            <button className="text-lg leading-none text-muted hover:text-fg" aria-label={q.saved ? 'Remove from saved questions' : 'Save question'} title={q.saved ? 'Remove from saved questions' : 'Save question'} disabled={setSaved.isPending} onClick={toggleSaved}>
+              {q.saved ? '★' : '☆'}
+            </button>
+          </div>
           <p className="mb-2 font-bold">{q.question}</p>
           <div className="space-y-1.5" role="radiogroup" aria-label="Answer options">
             {q.options.map((opt, j) => {
@@ -264,20 +327,34 @@ function Quiz({ readingId, scope, idx, stats }: { readingId: number; scope: stri
           ) : null}
           <div className="mt-3 flex gap-2">
             {!result ? (
-              <button className="btn-primary" disabled={choice == null} onClick={async () => setResult(await answerQuestion(q.id, choice!))}>
-                Check
-              </button>
+              <>
+                <button className="btn-primary" disabled={choice == null} onClick={checkAnswer}>
+                  Check
+                </button>
+                <button className="btn" onClick={saveAndQuit}>
+                  Save & quit
+                </button>
+              </>
             ) : i + 1 < round!.length ? (
-              <button className="btn-primary" onClick={() => (setI(i + 1), setChoice(null), setResult(null))}>
-                Next
+              <>
+                <button className="btn-primary" onClick={() => (setI(i + 1), setChoice(null), setResult(null))}>
+                  Next
+                </button>
+                <button className="btn" onClick={saveAndQuit}>
+                  Save & quit
+                </button>
+              </>
+            ) : savedView ? (
+              <button className="btn" onClick={saveAndQuit}>
+                Save & quit
               </button>
             ) : (
               <>
                 <button className="btn-primary" disabled={loading} onClick={() => start()}>
                   {loading ? 'Getting questions…' : 'Another 3'}
                 </button>
-                <button className="btn" onClick={() => setRound(null)}>
-                  Done
+                <button className="btn" onClick={saveAndQuit}>
+                  Save & quit
                 </button>
               </>
             )}

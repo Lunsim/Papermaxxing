@@ -2,6 +2,7 @@
  * Editable reading plan (PLAN.md §5.4): click the icon to cycle read/skim/optional/skip,
  * move rows up/down, see total time vs budget. Goal-fit warning and "Good to know first".
  */
+import { useState } from 'react'
 import type { Plan, PlanItem } from '../../lib/reading'
 import { ACTION_CYCLE, ACTION_ICON, ACTION_LABEL } from '../../lib/reading'
 
@@ -44,6 +45,10 @@ export function PlanEditor({
     const minutes = next === 'skim' ? Math.max(1, Math.round(full * SKIM)) : next === 'skip' ? 0 : full
     update(idx, { ...item, action: next, minutes, why: 'Changed by you' })
   }
+  const readFullPaper = () => {
+    const items = plan.items.map((item) => ({ ...item, action: 'read' as const, minutes: fullMinutes(item), why: 'Read the full paper' }))
+    onChange({ ...plan, items, source: 'user', total_minutes: items.reduce((sum, item) => sum + item.minutes, 0) })
+  }
   const move = (idx: number, dir: -1 | 1) => {
     const j = idx + dir
     if (j < 0 || j >= plan.items.length) return
@@ -54,6 +59,17 @@ export function PlanEditor({
 
   return (
     <div className={loading ? 'opacity-60 transition-opacity' : ''}>
+      <div className="mb-3 flex items-center gap-3">
+        <button type="button" className="text-sm link" onClick={readFullPaper}>
+          Read full paper
+        </button>
+        {onRegenerate && (
+          <button type="button" className="text-sm link" onClick={onRegenerate}>
+            {edited ? 'Reset to suggested plan' : 'Regenerate'}
+          </button>
+        )}
+      </div>
+
       {plan.goal_fit.message && (
         <div role="alert" className="mb-3 border border-line bg-bg p-3">
           <p>⚠ {plan.goal_fit.message}</p>
@@ -63,7 +79,7 @@ export function PlanEditor({
 
       <ul className="border border-line bg-bg" aria-label="Reading plan">
         {plan.items.map((item, idx) => (
-          <li key={item.section_id} className="group flex items-center gap-2 border-b border-line px-3 py-2.5 last:border-b-0">
+          <li key={item.section_id} className="group flex items-start gap-2 border-b border-line px-3 py-2.5 last:border-b-0">
             <button
               type="button"
               onClick={() => cycle(idx)}
@@ -75,7 +91,7 @@ export function PlanEditor({
             </button>
             <div className="min-w-0 flex-1">
               <p className={`truncate ${item.action === 'skip' ? 'text-muted line-through decoration-line-soft' : ''}`}>{item.title}</p>
-              {item.why && <p className="truncate hint">{item.why}</p>}
+              {item.why && <PlanWhy why={item.why} />}
             </div>
             <span className="shrink-0 hint">{item.action === 'skip' ? 'skip' : item.action === 'optional' ? 'if time' : `${item.minutes} min`}</span>
             <span className="flex shrink-0 flex-col opacity-0 group-hover:opacity-100 focus-within:opacity-100">
@@ -96,14 +112,9 @@ export function PlanEditor({
           {total} min{budget < 60 ? ` / ${budget}` : ''}
         </p>
       </div>
-      {(onRegenerate || plan.note) && (
+      {plan.note && (
         <div className="mt-1 flex items-center gap-2">
           {plan.note && <p className="flex-1 hint">{plan.note}</p>}
-          {onRegenerate && (
-            <button type="button" className="ml-auto hint link" onClick={onRegenerate}>
-              {edited ? 'Reset to suggested plan' : 'Regenerate'}
-            </button>
-          )}
         </div>
       )}
 
@@ -130,5 +141,20 @@ export function PlanEditor({
         </>
       )}
     </div>
+  )
+}
+
+function PlanWhy({ why }: { why: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <button
+      type="button"
+      className={`block min-w-0 w-full text-left hint hover:text-fg ${open ? '' : 'truncate'}`}
+      onClick={() => setOpen((value) => !value)}
+      aria-expanded={open}
+      title={open ? 'Hide reason' : 'Show full reason'}
+    >
+      {why}
+    </button>
   )
 }
