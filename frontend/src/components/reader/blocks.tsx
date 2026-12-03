@@ -229,7 +229,7 @@ export function GeneratedBlock({ block, marks, onRemove }: { block: Block; marks
   if (block.type === 'expansion') {
     return (
       <aside {...anchorProps} className="-mt-1 mb-4 border-l-2 border-line-soft py-0.5 pl-3 text-sm italic leading-relaxed text-muted">
-        <span className="mr-1.5 not-italic label">{block.origin === 'user' ? '✦ You asked' : '✦ AI'}</span>
+        <span className="mr-1.5 not-italic label">{block.origin === 'user' ? '✦ AI-Explained' : '✦ AI'}</span>
         <GenSentences sentences={block.sentences} marks={marks} />
         <ShowOriginal sentences={block.sentences} />
         {onRemove && (

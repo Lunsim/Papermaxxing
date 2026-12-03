@@ -129,7 +129,7 @@ export function SelectionToolbar({ rootRef }: { rootRef: RefObject<HTMLElement |
             done()
           }}
         >
-          Unhighlight <Kbd>H</Kbd>
+          Unhighlight
         </button>
       ) : (
         <button
@@ -141,30 +141,22 @@ export function SelectionToolbar({ rootRef }: { rootRef: RefObject<HTMLElement |
             done()
           }}
         >
-          Highlight <Kbd>H</Kbd>
+          Highlight
         </button>
       )}
       <button className={btn} data-key="n" title="Note (N)" onClick={() => (reader.openNote(sel.anchor), done())}>
-        Note <Kbd>N</Kbd>
+        Note
       </button>
       {reader.aiOn && (
         <>
           <button className={btn} data-key="e" title="Explain (E)" onClick={() => (reader.openExplain(sel.anchor), done())}>
-            Explain <Kbd>E</Kbd>
+            Explain
           </button>
           <button className={btn} data-key="a" title="Ask (A)" onClick={() => (reader.openAsk(sel.anchor), done())}>
-            Ask <Kbd>A</Kbd>
+            Ask
           </button>
         </>
       )}
     </div>
-  )
-}
-
-function Kbd({ children }: { children: string }) {
-  return (
-    <kbd aria-hidden className="ml-1 font-mono text-[11px] text-muted">
-      {children}
-    </kbd>
   )
 }
