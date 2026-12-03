@@ -5,21 +5,22 @@
 #   tasks.<task>  ->  defaults
 # Aliases (fast/main/deep) are expanded last, so changing one alias moves every task that uses it.
 #
-# 2026-12-01: everything runs on gpt-6-luna (cheaper than gpt-5.x); checked: structured output, reasoning effort,
-# streaming, image input, web search. Earlier: fast = gpt-5.4-mini, main/deep = gpt-5.5.
+# Gemini 3.5 Flash-Lite is the default. Set any alias or task to openai/<model>
+# if you also configure OPENAI_API_KEY.
 
 providers:
+  gemini: { api_key_env: GEMINI_API_KEY }
   openai: { api_key_env: OPENAI_API_KEY }
   # anthropic: { api_key_env: ANTHROPIC_API_KEY }   # adapter not implemented yet
 
 aliases:
-  fast: openai/gpt-6-luna
-  main: openai/gpt-6-luna
-  deep: openai/gpt-6-luna
+  fast: gemini/gemini-3.5-flash-lite
+  main: gemini/gemini-3.5-flash-lite
+  deep: gemini/gemini-3.5-flash-lite
 
-# temperature is omitted by default (reasoning models may reject it).
-# reasoning_effort (minimal | low | medium | high): reasoning tokens count toward max_tokens and cost.
-defaults: { model: main, max_tokens: 1024, fallback: fast, reasoning_effort: low }
+# temperature is omitted by default. reasoning_effort is used only by providers
+# that support it (Gemini safely ignores it).
+defaults: { model: main, max_tokens: 1024, fallback: fast }
 
 tasks:
   # --- ingest (M1) ---

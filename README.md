@@ -67,11 +67,12 @@ Stop each server with **Ctrl+C**. Data lives in `backend/data/` (database, parse
 
 ### 4.1 `backend/.env`
 
-Everything is optional except `OPENAI_API_KEY` if you want AI features. Settings with a `PM_` prefix belong to the app.
+Everything is optional except `GEMINI_API_KEY` if you want the default Gemini AI features. Settings with a `PM_` prefix belong to the app.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `OPENAI_API_KEY` | — | Enables all AI features. Without it the app still works: plans fall back to rules, and AI buttons explain why they're unavailable. |
+| `GEMINI_API_KEY` | — | Enables all AI features with the default Gemini 3.5 Flash-Lite model. Without it the app still works: plans fall back to rules, and AI buttons explain why they're unavailable. |
+| `OPENAI_API_KEY` | — | Optional; required only if you change a model alias or task to an `openai/<model>` reference. |
 | `S2_API_KEY` | — | Free [Semantic Scholar](https://www.semanticscholar.org/product/api) key. Makes TLDR / metadata lookups reliable (the keyless pool is often rate-limited). |
 | `PM_SESSION_SECRET` | `dev-only-change-me` | Signs the login cookie. **Change it** for any shared deployment. |
 | `PM_SESSION_MAX_AGE_DAYS` | `30` | How long a login lasts. |
@@ -83,7 +84,7 @@ Everything is optional except `OPENAI_API_KEY` if you want AI features. Settings
 | `PM_DEV_MODE` | `true` | Enables the developer page (`/dev/models`) and usage export. Set `false` for a study deployment. |
 | `PM_DEV_AUTO_LOGIN` | — | e.g. `demo`: skips the login page while developing. **Never** use in a shared deployment. |
 | `PM_LLM_FAKE` | `false` | `1` = a fake model that returns empty-but-valid answers (tests / offline demos). |
-| `PM_MODEL__<TASK>` | — | Override one task's model, e.g. `PM_MODEL__EXPLAIN=fast` or `PM_MODEL__EXPLAIN=openai/gpt-6-luna`. |
+| `PM_MODEL__<TASK>` | — | Override one task's model, e.g. `PM_MODEL__EXPLAIN=fast` or `PM_MODEL__EXPLAIN=gemini/gemini-3.5-flash-lite`. |
 | `PM_CORS_ORIGINS` | `localhost:5173` | Only needed if the frontend is served from another origin. |
 
 ### 4.2 Which model does what — `backend/config/models.yaml`
@@ -93,9 +94,9 @@ mapped to an alias, and the aliases to models:
 
 ```yaml
 aliases:
-  fast: openai/gpt-6-luna
-  main: openai/gpt-6-luna
-  deep: openai/gpt-6-luna
+  fast: gemini/gemini-3.5-flash-lite
+  main: gemini/gemini-3.5-flash-lite
+  deep: gemini/gemini-3.5-flash-lite
 tasks:
   explain: { model: main, max_tokens: 1200 }
   define_short: { model: fast, max_tokens: 300 }

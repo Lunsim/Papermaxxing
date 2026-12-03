@@ -13,6 +13,18 @@ CFG = {
 }
 
 
+def test_gemini_model_reference_and_key_status(monkeypatch):
+    gemini_cfg = {"aliases": {"main": "gemini/gemini-3.5-flash-lite"}, "defaults": {"model": "main"}}
+    model = cfg.resolve("explain", cfg=gemini_cfg)
+    assert (model.provider, model.model) == ("gemini", "gemini-3.5-flash-lite")
+
+    monkeypatch.setattr(cfg, "load_models_config", lambda: gemini_cfg)
+    monkeypatch.setattr(get_settings(), "gemini_api_key", None)
+    assert llm.status("explain") == {"enabled": False, "reason": "API key missing in backend/.env."}
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "test-key")
+    assert llm.status("explain") == {"enabled": True, "provider": "gemini", "model": "gemini-3.5-flash-lite"}
+
+
 def test_resolve_task_alias_and_defaults():
     m = cfg.resolve("define_short", cfg=CFG)
     assert (m.provider, m.model, m.alias, m.max_tokens) == ("openai", "small-x", "fast", 100)
