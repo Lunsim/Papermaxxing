@@ -18,7 +18,37 @@ export function splitMath(text: string): Segment[] {
     last = index + match[0].length
   }
   if (last < text.length) parts.push({ text: text.slice(last), raw: text.slice(last), math: false, display: false })
-  return parts
+  // arXiv equation tables can split the left side and relation across MathML
+  // cells. Join only adjacent display fragments whose next cell starts with a
+  // relation, leaving independent equations and intervening prose untouched.
+  const joined: Segment[] = []
+  for (let i = 0; i < parts.length; i++) {
+    const part = { ...parts[i] }
+    let merged = false
+    while (part.math && part.display) {
+      const gap = parts[i + 1]
+      const nextIndex = gap && !gap.math && !gap.text.trim() ? i + 2 : i + 1
+      const next = parts[nextIndex]
+      if (!next?.math || !next.display || !/^\s*(?:\\displaystyle\s*)?(?:=|\\(?:approx|equiv|leq|geq)\b)/u.test(next.text)) break
+      part.text += ' ' + next.text
+      part.raw += (nextIndex === i + 2 ? gap.raw : '') + next.raw
+      i = nextIndex
+      merged = true
+    }
+    const label = parts[i + 1]
+    const match = merged && label && !label.math ? /^\s*\(([A-Za-z0-9.]+)\)(?=\s|$)/u.exec(label.text) : null
+    if (match && !part.text.includes('\\tag')) {
+      part.text += `\\tag{${match[1]}}`
+      part.raw += match[0]
+      const rest = label.text.slice(match[0].length)
+      joined.push(part)
+      if (rest) joined.push({ text: rest, raw: rest, math: false, display: false })
+      i++
+    } else {
+      joined.push(part)
+    }
+  }
+  return joined
 }
 
 export function MathFormula({ tex, raw, display = false }: { tex: string; raw?: string; display?: boolean }) {
