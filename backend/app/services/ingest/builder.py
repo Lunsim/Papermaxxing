@@ -59,6 +59,7 @@ class SourceBuilder:
         self._n_par = 0
         self._n_sent = 0
         self._n_eq = 0
+        self.structured = parser in ("arxiv-html", "arxiv-tex")
         self._last_text: Paragraph | None = None  # for joining paragraphs split by page breaks
 
     # ---------- ids ----------
@@ -68,13 +69,13 @@ class SourceBuilder:
         return base if n == 1 else f"{base}-{n}"
 
     # ---------- elements ----------
-    def heading(self, text: str, page: int | None = None) -> None:
+    def heading(self, text: str, page: int | None = None, *, level_hint: int | None = None) -> None:
         text = clean_text(text)
         if not text or _NOISE_HEADING.match(text):
             return
         # The paper title is often detected as a heading: on page 1, before any real section.
         in_front = self._section is None or self._section.id == "sec-front"
-        if in_front and (page or 1) == 1 and not _SECTION_NUM_RE.match(text) and not _KNOWN_SECTION.match(text):
+        if not self.structured and in_front and (page or 1) == 1 and not _SECTION_NUM_RE.match(text) and not _KNOWN_SECTION.match(text):
             if self.doc.title is None:
                 self.doc.title = text
             return
@@ -89,7 +90,7 @@ class SourceBuilder:
         number, title = None, text
         if m := _SECTION_NUM_RE.match(text):
             number, title = m.group(1), m.group(2)
-        level = number.count(".") + 1 if number else 1
+        level = level_hint or (number.count(".") + 1 if number else 1)
         sid = self._unique(f"sec-{number}" if number else f"sec-{re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')[:30] or 'x'}")
         self._last_text = None
         self._section = Section(id=sid, number=number, title=title, level=level, page_start=page)
@@ -130,7 +131,7 @@ class SourceBuilder:
         if (self._section is None or self._section.id == "sec-front") and _ABSTRACT_INLINE_RE.match(text):
             self.heading("Abstract", page)
             text = _ABSTRACT_INLINE_RE.sub("", text)
-        if kind == "text" and self._continue_paragraph(text, page):
+        if not self.structured and kind == "text" and self._continue_paragraph(text, page):
             return
         self._last_text = self._add_paragraph(text, page, kind)
 
@@ -156,11 +157,12 @@ class SourceBuilder:
     def visual(
         self,
         kind: str,  # "figure" | "table" | "equation"
-        page: int,  # 1-based
+        page: int | None,  # 1-based; unknown for HTML/TeX
         rect: tuple[float, float, float, float] | None,  # PDF points, top-left origin
         caption: str | None = None,
         table_markdown: str | None = None,
         equation_text: str | None = None,
+        asset_png: bytes | None = None,
     ) -> None:
         if self._stopped:
             return
@@ -177,7 +179,12 @@ class SourceBuilder:
         else:
             fid = self._unique(f"{'tab' if kind == 'table' else 'fig'}-p{page}")
 
-        image, w, h = self._crop(fid, page, rect) if rect else (None, None, None)
+        if asset_png is not None:
+            pix = fitz.Pixmap(asset_png)
+            image, w, h = f"{fid}.png", pix.width, pix.height
+            (self.figures_dir / image).write_bytes(asset_png)
+        else:
+            image, w, h = self._crop(fid, page, rect) if rect and page is not None else (None, None, None)
         if image is None and not table_markdown and not equation_text:
             return  # nothing to show
 
@@ -221,8 +228,9 @@ class SourceBuilder:
             doc.sections.remove(front)
             doc.order = [o for o in doc.order if not (o.kind == "section" and o.id == "sec-front")]
 
-        self._drop_noise_sections()
-        repair_split_words(doc)
+        if not self.structured:
+            self._drop_noise_sections()
+            repair_split_words(doc)
 
         # Abstract text as found in the PDF.
         abstract = next((s for s in doc.sections if s.title.lower() == "abstract"), None)

@@ -21,6 +21,7 @@ prototype/  The original HTML wireframes
 - An **OpenAI API key** (optional but needed for every AI feature)
 - About 3 GB of disk space — Docling (the PDF layout parser) pulls in PyTorch and downloads its models on first use
 - Google Chrome — only for the end-to-end tests
+- **Pandoc 3.x** (recommended; `brew install pandoc` on macOS) — enables TeX-source fallback. If unavailable, PDF parsing still works.
 
 ## 2. First-time setup
 
@@ -57,7 +58,9 @@ npm run dev
 Open **http://localhost:5173**, create an account (or log in with `demo` / `demo`), and add a paper with an
 arXiv link such as `https://arxiv.org/abs/1706.03762`.
 
-> The first paper takes about a minute longer while Docling downloads its models. Later papers take 20–60 s.
+> New arXiv imports try arXiv HTML → original TeX archive (Pandoc) → PDF (Docling/PyMuPDF). The PDF is retained for thumbnails. HTML/TeX imports preserve paragraphs, section headings, simple structured tables and supported original figure assets. Math is retained as text/TeX; page locations may be unknown. Unsupported source constructs or conversion failures fall back to PDF. Existing imports are reused rather than reparsed to preserve notes and sentence IDs.
+>
+> The first PDF fallback may take longer while Docling downloads its models.
 
 Stop each server with **Ctrl+C**. Data lives in `backend/data/` (database, parsed papers, memory files).
 
@@ -79,7 +82,7 @@ Everything is optional except `GEMINI_API_KEY` if you want the default Gemini AI
 | `PM_DATA_DIR` | `backend/data` | Where the database, papers, figures and memory files are stored. |
 | `PM_DATABASE_URL` | SQLite in `PM_DATA_DIR` | Any SQLAlchemy URL (e.g. Postgres) if you outgrow SQLite. |
 | `PM_ALLOWED_SOURCES` | `["arxiv"]` | Ways to add a paper. Also implemented but not yet well tested: `"doi"`, `"pdf_url"`, `"upload"` — e.g. `PM_ALLOWED_SOURCES='["arxiv","upload"]'`. The Add page adapts. |
-| `PM_PARSER` | `docling` | `docling` (better layout, tables, figures) or `pymupdf` (fast, no ML). |
+| `PM_PARSER` | `docling` | PDF fallback only: `docling` (better layout, tables, figures) or `pymupdf` (fast, no ML). |
 | `PM_PARSE_TIMEOUT` | `300` | Seconds before a stalled Docling parse falls back to the fast parser. |
 | `PM_DEV_MODE` | `true` | Enables the developer page (`/dev/models`) and usage export. Set `false` for a study deployment. |
 | `PM_DEV_AUTO_LOGIN` | — | e.g. `demo`: skips the login page while developing. **Never** use in a shared deployment. |
