@@ -238,3 +238,52 @@ A second body paragraph.
     finally:
         if not b.pdf.is_closed:
             b.pdf.close()
+
+
+def test_image_object_svg_is_resolved(tmp_path):
+    b = _builder(tmp_path)
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20"><rect width="30" height="20" fill="red"/></svg>'
+    calls = []
+    def asset(src):
+        calls.append(src)
+        return svg
+    html = HTML.replace('<img src="result.png">',
+                        '<object type="image/svg+xml" data="2608.05475v1/rank_design_space.svg"></object>')
+    parse_html_document(html, b, asset)
+    doc = b.build()
+    assert calls == ["2608.05475v1/rank_design_space.svg"]
+    assert doc.figures[0].image == "fig-1.png"
+    with Image.open(tmp_path / "figs" / doc.figures[0].image) as image:
+        assert image.getpixel((image.width // 2, image.height // 2)) == (255, 0, 0)
+
+
+def test_image_object_uses_chromium_without_duplicate_nested_image(tmp_path):
+    b = _builder(tmp_path)
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20"><foreignObject width="30" height="20"><div>Text</div></foreignObject></svg>'
+    calls = []
+    class Renderer:
+        def render(self, data):
+            assert data == svg
+            return Image.new("RGB", (30, 20), "blue")
+    def asset(src):
+        calls.append(src)
+        return svg
+    html = HTML.replace('<img src="result.png">',
+                        '<object type="image/svg+xml" data="complex.svg"><img src="fallback.png"></object>')
+    parse_html_document(html, b, asset, chromium_renderer=Renderer())
+    doc = b.build()
+    assert calls == ["complex.svg"]
+    with Image.open(tmp_path / "figs" / doc.figures[0].image) as image:
+        assert image.size == (30, 20)
+        assert image.getpixel((0, 0)) == (0, 0, 255)
+
+
+def test_non_image_object_is_not_fetched(tmp_path):
+    b = _builder(tmp_path)
+    def unexpected(src):
+        pytest.fail(f"Non-image object should not be fetched: {src}")
+    html = HTML.replace('<img src="result.png">', '<object type="text/html" data="unsafe.html"></object>')
+    parse_html_document(html, b, unexpected)
+    doc = b.build()
+    assert doc.figures[0].image is None
+    assert "Figure unavailable" in doc.figures[0].table_markdown

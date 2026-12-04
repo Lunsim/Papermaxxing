@@ -231,6 +231,20 @@ def _table(node):
     return "\n".join([line(grid[0]), line(["---"] * width)] + [line(r) for r in grid[1:]])
 
 
+_IMAGE_OBJECT_TYPES = {"image/svg+xml", "image/png", "image/jpeg", "image/gif", "image/webp"}
+
+
+def _image_object(node):
+    # Only fetch explicitly image-typed objects, never HTML documents, plugins,
+    # iframes or arbitrary embedded resources. The normal asset resolver still
+    # enforces allowed hosts, paths and download limits.
+    return (
+        node.name == "object"
+        and node.get("type", "").split(";", 1)[0].strip().lower() in _IMAGE_OBJECT_TYPES
+        and bool(node.get("data", "").strip())
+    )
+
+
 def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, chromium_renderer=None):
     soup = BeautifulSoup(html, "html.parser")
     root = soup.select_one("article.ltx_document, article, main") or soup.body
@@ -260,19 +274,21 @@ def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, chromium
                                table_markdown="| Table unavailable - see original PDF |\n| --- |")
             return
 
-        # Preserve document order and do not treat SVGs in math or captions as panels.
+        # Preserve document order. Do not double-count fallback images inside
+        # an image object, or SVGs used in captions/math.
         panels = [
-            panel for panel in node.find_all(["img", "svg"])
+            panel for panel in node.find_all(["img", "svg", "object"])
             if not panel.find_parent(["figcaption", "caption", "math", "svg"])
             and not (cap and cap in panel.parents)
-            and (panel.name == "svg" or panel.get("src"))
+            and not any(_image_object(parent) for parent in panel.parents if parent is not node)
+            and (panel.name == "svg" or (panel.name == "img" and panel.get("src")) or _image_object(panel))
         ]
         images = []
         # Bound memory per figure; keep partial results and clearly mark failed panels.
         for panel in panels[:20]:
             try:
-                if panel.name == "img":
-                    src = panel["src"]
+                if panel.name in ("img", "object"):
+                    src = panel["data" if panel.name == "object" else "src"]
                     data = _embedded_image(src)
                     image = _render_panel(data if data is not None else resolve_asset(src), chromium_renderer)
                 else:
@@ -304,6 +320,8 @@ def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, chromium
                 except Exception as exc:
                     log.warning("Could not extract layout table in %s: %s", caption[:100], exc)
             text = _text(node)
+            if not markdown and not text:
+                log.warning("No recognized visual assets for %s", caption[:100])
             builder.visual("figure", None, None, caption=caption,
                            table_markdown=markdown or ("| Content |\n| --- |\n| " + text.replace("|", "¦") + " |" if text else "| Figure unavailable - see original PDF |\n| --- |"))
 

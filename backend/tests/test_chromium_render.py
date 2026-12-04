@@ -2,6 +2,7 @@ import io
 import os
 
 import pytest
+import pymupdf
 from PIL import Image
 
 from app.services.ingest import parse_arxiv, render_svg
@@ -66,12 +67,26 @@ def test_panel_limit(monkeypatch):
 
 
 def test_missing_browser_does_not_discard_document(monkeypatch, tmp_path):
-    from test_arxiv_ingest import HTML, _builder
     def missing(*args):
         raise RuntimeError("Chromium unavailable")
     monkeypatch.setattr(render_svg.ChromiumRenderer, "_capture", missing)
-    b = _builder(tmp_path)
-    html = HTML.replace('<img src="result.png">', COMPLEX.decode())
+    from app.services.ingest.builder import SourceBuilder
+    pdf = tmp_path / "paper.pdf"
+    with pymupdf.open() as document:
+        document.new_page()
+        document.save(pdf)
+    figures = tmp_path / "figs"
+    figures.mkdir()
+    b = SourceBuilder(1, pdf, figures, "arxiv-html")
+    html = (
+        '<article><h1 class="ltx_title_document">Test paper</h1>'
+        '<h2>1 Introduction</h2><p>First paragraph.</p>'
+        '<figure>' + COMPLEX.decode() + '<figcaption>Figure 1: Prompt.</figcaption></figure>'
+        '<figure class="ltx_table"><figcaption>Table 1: Scores.</figcaption>'
+        '<table><tr><th>Method</th><th>Accuracy</th></tr>'
+        '<tr><td>HoT</td><td>90.91</td></tr></table></figure>'
+        '<p>Second paragraph.</p></article>'
+    )
     try:
         with render_svg.ChromiumRenderer() as renderer:
             parse_arxiv.parse_html_document(html, b, lambda _: png_bytes(), chromium_renderer=renderer)
