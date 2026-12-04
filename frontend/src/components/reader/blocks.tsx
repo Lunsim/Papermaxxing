@@ -33,7 +33,7 @@ export function SentenceSpans({ ids, marks }: { ids: string[]; marks?: TermMarks
     <>
       {ids.map((id, i) => (
         <span key={id}>
-          <span data-sid={id} id={id} className={`rounded-[2px] transition-colors ${hl?.has(id) ? 'pm-hl' : 'hover:bg-[var(--hl-note)]'}`}>
+          <span data-sid={id} data-sentence-text={idx.sentences.get(id)?.text ?? ''} id={id} className={`cursor-pointer rounded-[2px] transition-colors ${hl?.has(id) ? 'pm-hl' : 'hover:bg-[var(--hl-note)]'}`}>
             {markTerms(idx.sentences.get(id)?.text ?? '', idx, marks?.get(id))}
           </span>
           {i < ids.length - 1 ? ' ' : ''}
@@ -58,16 +58,17 @@ export function ParagraphBlock({ paragraph, marks, onExpand, expanding }: { para
     )
   }
   return (
-    <div {...common} className="group relative mb-3">
+    <div {...common} className="relative mb-3">
       {onExpand && (
         <button
           type="button"
           onClick={onExpand}
           disabled={expanding}
-          title="Explain this paragraph in simpler terms"
-          className="absolute -left-[4.5rem] top-0.5 w-16 border border-line bg-bg px-1 py-0.5 text-[11px] opacity-0 transition-opacity hover:bg-surface focus:opacity-100 group-hover:opacity-100 disabled:opacity-100"
+          aria-label="Expand paragraph"
+          title="Expand paragraph in simpler terms"
+          className="absolute -left-7 top-0.5 flex h-6 w-6 items-center justify-center rounded text-xs text-muted opacity-45 transition-colors hover:bg-surface hover:text-fg hover:opacity-100 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-1 disabled:opacity-100"
         >
-          {expanding ? '✦ …' : '✦ Expand'}
+          <span aria-hidden>{expanding ? '…' : '✦'}</span>
         </button>
       )}
       <p className={`leading-[1.75] ${paragraph.kind === 'list_item' ? 'pl-5 -indent-3' : ''}`}>
@@ -168,7 +169,8 @@ function GenSentenceSpan({ s, marks }: { s: GenSentence; marks?: TermMarks }) {
       <span
         data-gid={s.id}
         data-srcs={s.src.join(' ')}
-        className={`rounded-[2px] transition-colors ${highlighted ? 'pm-hl' : 'hover:bg-[var(--hl-note)]'} ${noSource ? 'underline decoration-dotted decoration-muted underline-offset-4' : ''}`}
+        data-sentence-text={s.text}
+        className={`rounded-[2px] transition-colors ${s.src.length ? 'cursor-pointer' : ''} ${highlighted ? 'pm-hl' : s.src.length ? 'hover:bg-[var(--hl-note)]' : ''} ${noSource ? 'underline decoration-dotted decoration-muted underline-offset-4' : ''}`}
       >
         {markTerms(s.text, idx, marks?.get(s.id))}
       </span>
@@ -227,7 +229,7 @@ export function GeneratedBlock({ block, marks, onRemove }: { block: Block; marks
   if (block.type === 'expansion') {
     return (
       <aside {...anchorProps} className="-mt-1 mb-4 border-l-2 border-line-soft py-0.5 pl-3 text-sm italic leading-relaxed text-muted">
-        <span className="mr-1.5 not-italic label">{block.origin === 'user' ? '✦ You asked' : '✦ AI'}</span>
+        <span className="mr-1.5 not-italic label">{block.origin === 'user' ? '✦ AI-Explained' : '✦ AI'}</span>
         <GenSentences sentences={block.sentences} marks={marks} />
         <ShowOriginal sentences={block.sentences} />
         {onRemove && (

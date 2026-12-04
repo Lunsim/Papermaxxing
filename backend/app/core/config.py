@@ -27,8 +27,12 @@ class Settings(BaseSettings):
 
     # Third-party keys keep their usual names (no PM_ prefix).
     openai_api_key: str | None = Field(default=None, validation_alias="OPENAI_API_KEY")
+    gemini_api_key: str | None = Field(default=None, validation_alias="GEMINI_API_KEY")
     anthropic_api_key: str | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
     s2_api_key: str | None = Field(default=None, validation_alias="S2_API_KEY")
+
+    # Local Chromium fallback for complex SVGs (no external service).
+    chromium_svg_max_panels: int = Field(default=100, ge=0, le=500)
 
     # Use a canned fake LLM (tests / offline demos): PM_LLM_FAKE=1
     llm_fake: bool = False

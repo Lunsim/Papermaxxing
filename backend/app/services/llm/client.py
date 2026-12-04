@@ -14,11 +14,12 @@ from app.models import LlmCall
 from app.services.llm import config as cfg
 from app.services.llm.providers.base import LLMResult, ProviderError
 from app.services.llm.providers.fake import FakeProvider
+from app.services.llm.providers.gemini_provider import GeminiProvider
 from app.services.llm.providers.openai_provider import OpenAIProvider
 
 log = logging.getLogger(__name__)
 
-PROVIDERS = {"openai": OpenAIProvider(), "fake": FakeProvider()}
+PROVIDERS = {"gemini": GeminiProvider(), "openai": OpenAIProvider(), "fake": FakeProvider()}
 
 
 class LLMUnavailable(Exception):

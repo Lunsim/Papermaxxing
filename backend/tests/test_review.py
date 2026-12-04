@@ -73,6 +73,25 @@ def test_review_notes_have_locations(client, reading):
     assert notes[0]["where"] == "§1.1" and notes[0]["quote"] == "Attention mixes tokens."
 
 
+def test_questions_can_be_saved_and_unsaved(client, reading):
+    qid = add_item(reading, "Save me")
+    assert client.get(f"/api/readings/{reading}/quiz/saved").json() == []
+
+
+def test_answer_backfills_a_citation_for_an_older_question(client, reading):
+    qid = add_item(reading, "What does attention mix?", sources=())
+    answer = client.post(f"/api/quiz/{qid}/answer", json={"choice": 1}).json()
+    assert answer["sources"] == ["S0004"]
+
+    saved = client.put(f"/api/quiz/{qid}/saved", json={"saved": True}).json()
+    assert saved["saved"] is True
+    assert [q["id"] for q in client.get(f"/api/readings/{reading}/quiz/saved").json()] == [qid]
+
+    unsaved = client.put(f"/api/quiz/{qid}/saved", json={"saved": False}).json()
+    assert unsaved["saved"] is False
+    assert client.get(f"/api/readings/{reading}/quiz/saved").json() == []
+
+
 def test_review_is_private(client, reading):
     qid = add_item(reading, "Q")
     client.post("/api/auth/logout")

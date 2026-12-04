@@ -1,9 +1,12 @@
 import time
 
 import pytest
+from sqlalchemy import select
 
 from app.api import papers as papers_api
 from app.core.config import get_settings
+from app.core.db import SessionLocal
+from app.models import RenderSectionRow
 from app.schemas.source import Figure, OrderItem, Paragraph, Section, Sentence, SourceDoc
 from app.services import rendering
 from app.services import storage
@@ -55,6 +58,35 @@ def test_make_sentences_validates_sources_and_numbers():
     assert out[0].flags == [] and out[0].src == ["S0003"]
     assert out[1].src == ["S0003"] and out[1].flags == ["check_numbers"]  # unknown id dropped, number not in source
     assert out[2].src == [] and "no_source" in out[2].flags
+
+
+def test_inline_citations_are_not_displayed_or_treated_as_numbers():
+    texts = {"S0144": "We reach 28.4 BLEU.", "S0145": "We use a baseline."}
+    raw = [
+        _RawSentence(text="They reach 28.4 BLEU [S0144].", src=["S0144"]),
+        _RawSentence(text="They use a baseline [S0145; S0144].", src=[]),
+        _RawSentence(text="They reach 99 BLEU [S0144].", src=[]),
+        _RawSentence(text="Unknown [S9999].", src=[]),
+        _RawSentence(text="Prior work [12] uses a baseline [S0145].", src=[]),
+    ]
+    out = rendering.make_sentences(raw, source_texts=texts, allowed=set(texts), id_prefix="g")
+    assert out[0].text == "They reach 28.4 BLEU." and out[0].flags == []
+    assert out[1].text == "They use a baseline." and out[1].src == ["S0145", "S0144"]
+    assert out[1].flags == []
+    assert out[2].flags == ["check_numbers"]
+    assert out[3].src == [] and out[3].flags == ["no_source"]
+    assert "[12]" in out[4].text
+
+    # A previously cached explanation should also be repaired without regenerating it.
+    legacy = {"id": "b", "type": "expansion", "sentences": [
+        {"id": "old", "text": raw[0].text, "src": ["S0144"], "flags": ["check_numbers"]},
+        {"id": "old2", "text": raw[2].text, "src": ["S0144"], "flags": ["check_numbers"]},
+    ]}
+    block = rendering._readable_block(legacy, texts, set(texts))
+    assert block.sentences[0].id == "old" and block.sentences[0].text == out[0].text
+    assert block.sentences[0].flags == []
+    assert block.sentences[1].flags == ["check_numbers"]
+    assert legacy["sentences"][0]["text"] == raw[0].text
 
 
 def test_expanded_inserts_asides_after_paragraphs():
@@ -113,12 +145,33 @@ def test_original_mode_is_ready_immediately_and_skips_collapse(client, paper_wit
     render = client.get(f"/api/readings/{rid}/render").json()
     assert render["presentation"] == "original" and render["version"] == 1
     st = {s["section_id"]: (s["status"], s["collapsed"]) for s in render["sections"]}
-    assert st["sec-1"] == ("ready", False) and st["sec-2"] == ("pending", True)
-    # Ensuring the skipped section writes a skip note (fake LLM) + keeps original text collapsed.
+    assert st["sec-1"] == ("ready", False) and st["sec-2"] == ("ready", True)
+    assert render["stale"] is False
+    sec2 = next(s for s in render["sections"] if s["section_id"] == "sec-2")
+    assert [b["type"] for b in sec2["blocks"]] == ["heading", "original"]
+
+    # Simulate an unfinished skipped section from an old Original render.
+    with SessionLocal() as db:
+        row = db.scalars(select(RenderSectionRow).where(
+            RenderSectionRow.render_version_id == render["id"], RenderSectionRow.section_id == "sec-2"
+        )).one()
+        row.status, row.blocks = "pending", []
+        db.commit()
+    assert client.get(f"/api/readings/{rid}/render").json()["stale"] is True
+
+    original_run_task = rendering.run_task
+
+    def no_automatic_render(task, *args, **kwargs):
+        assert task not in {"summarize_skipped", "render_expanded", "render_summarized"}
+        return original_run_task(task, *args, **kwargs)
+
+    monkeypatch.setattr(rendering, "run_task", no_automatic_render)
     client.post(f"/api/renders/{render['id']}/ensure", json={"section_ids": ["sec-2"]})
-    r = wait_ready(client, render["id"], ["sec-2"], rid)
-    sec2 = next(s for s in r["sections"] if s["section_id"] == "sec-2")
-    assert sec2["blocks"][0]["type"] == "skip_note" and any(b["type"] == "original" for b in sec2["blocks"])
+    result = wait_ready(client, render["id"], ["sec-2"], rid)
+    sec2 = next(s for s in result["sections"] if s["section_id"] == "sec-2")
+    assert sec2["status"] == "ready" and sec2["collapsed"] is True
+    assert [b["type"] for b in sec2["blocks"]] == ["heading", "original"]
+    assert result["stale"] is False
 
 
 def test_presentation_change_creates_new_version_and_revert(client, paper_with_source, monkeypatch):
@@ -200,3 +253,20 @@ def test_back_to_previous_version_restores_its_settings(client, paper_with_sourc
     client.post(f"/api/renders/{prev}/activate")
     assert client.get(f"/api/readings/{rid}").json()["settings"]["overrides"]["presentation"] == "summarized"
     assert client.get(f"/api/readings/{rid}/render").json()["stale"] is False
+
+
+def test_changed_defaults_flag_stale_and_rerender_uses_original(client, paper_with_source, monkeypatch):
+    monkeypatch.setattr(get_settings(), "llm_fake", True)
+    prefs = client.get("/api/me/prefs").json()["data"]
+    prefs["presentation"]["mode"] = "expanded"
+    assert client.put("/api/me/prefs", json=prefs).status_code == 200
+    rid = client.post("/api/readings", json={"paper_id": paper_with_source}).json()["id"]
+    old = client.get(f"/api/readings/{rid}/render").json()
+    assert old["presentation"] == "expanded" and not old["stale"]
+    prefs["presentation"]["mode"] = "original"
+    assert client.put("/api/me/prefs", json=prefs).status_code == 200
+    assert client.get(f"/api/readings/{rid}/render").json()["stale"] is True
+    new = client.post(f"/api/readings/{rid}/render").json()
+    assert new["presentation"] == "original" and not new["stale"]
+    assert new["previous_id"] == old["id"]
+    assert all(s["status"] == "ready" for s in new["sections"])

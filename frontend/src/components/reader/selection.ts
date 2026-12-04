@@ -1,5 +1,13 @@
 import type { Anchor } from '../../lib/interactions'
 
+/** Anchor a clicked original or generated sentence without needing a DOM text selection. */
+export function anchorFromSentence(el: HTMLElement): Anchor | null {
+  const ids = el.dataset.sid ? [el.dataset.sid] : (el.dataset.srcs ?? '').split(' ').filter(Boolean)
+  const quote = (el.dataset.sentenceText ?? '').replace(/\s+/g, ' ').trim()
+  if (!ids.length || !quote) return null
+  return { kind: 'sentences', sentence_ids: [...new Set(ids)], quote: quote.slice(0, 1000), section_id: null, term: null, note_id: null, figure_id: null }
+}
+
 /** Turn the current DOM selection inside `root` into an Anchor (source sentence ids + quote). */
 export function anchorFromSelection(root: HTMLElement): Anchor | null {
   const sel = window.getSelection()

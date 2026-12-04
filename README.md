@@ -21,6 +21,7 @@ prototype/  The original HTML wireframes
 - An **OpenAI API key** (optional but needed for every AI feature)
 - About 3 GB of disk space — Docling (the PDF layout parser) pulls in PyTorch and downloads its models on first use
 - Google Chrome — only for the end-to-end tests
+- **Docker** (optional) — enables isolated LaTeXML conversion of original TeX when arXiv HTML is unavailable. Build the converter image once from `backend`: `docker build -t papermaxxing-latexml:local - < latexml.Dockerfile`. If Docker or the image is unavailable, PDF parsing still works. LaTeXML is the sole TeX converter; no Pandoc or pylatexenc installation is needed. The build reads only the Dockerfile from stdin, not the backend directory. After building, optionally run `PM_TEST_LATEXML=1 uv run pytest tests/test_arxiv_ingest.py -v` from `backend` to exercise an actual isolated TeX-to-HTML conversion.
 
 ## 2. First-time setup
 
@@ -31,6 +32,7 @@ cd Papermaxxing
 # Backend
 cd backend
 uv sync                               # install Python dependencies (first time takes a few minutes)
+uv run playwright install chromium    # local rendering of complex SVG figures
 cp .env.example .env                  # then edit .env — see "Configuration" below
 uv run alembic upgrade head           # create the database (backend/data/papermaxxing.db)
 uv run python -m app.scripts.seed     # optional: a demo account, demo / demo
@@ -57,7 +59,11 @@ npm run dev
 Open **http://localhost:5173**, create an account (or log in with `demo` / `demo`), and add a paper with an
 arXiv link such as `https://arxiv.org/abs/1706.03762`.
 
-> The first paper takes about a minute longer while Docling downloads its models. Later papers take 20–60 s.
+> New arXiv imports try arXiv HTML → original TeX archive (LaTeXML in a network-disabled Docker container) → Docling → PyMuPDF. The PDF is retained for thumbnails. HTML/TeX imports preserve paragraphs, headings, simple structured tables and supported original figure assets. Failed individual panels/tables are marked in the reader rather than discarding the entire document. Math is retained as text/TeX; page locations may be unknown. Document-level failures fall back to the next parser. Existing imports are reused to preserve notes and sentence IDs. For local development only, remove the paper from all libraries, stop the backend, and run `uv run python -m app.services.ingest.reprocess PAPER_ID` from `backend`; restart and add the same paper again. This refuses to invalidate papers with reading records or active ingestion. The stored `source.json` and paper API report the selected parser (`arxiv-html`, `arxiv-latexml` (older cached imports may report `arxiv-tex`), `docling@…`, or `pymupdf`).
+>
+> Complex SVG rendering uses local headless Chromium via Playwright. PNG/JPEG and supported SVGs still render locally with the existing fast renderer. Install Chromium with `uv run playwright install chromium` from `backend` (Linux may also need `uv run playwright install --with-deps chromium`). No API key or external rendering service is used. The browser is launched with its OS sandbox enabled; figure scripts, external requests and downloads are blocked. A single browser is reused per structured parse, with a fresh offline context per figure. The limit is 100 browser-rendered panels per structured parsing attempt (`PM_CHROMIUM_SVG_MAX_PANELS`; 0 disables). Unrenderable panels retain placeholders. For a real Chromium smoke test, run `PM_TEST_CHROMIUM=1 uv run pytest tests/test_chromium_render.py -v`. The parser order is unchanged. Use the guarded reprocess command above to refresh an existing paper.
+>
+> The first PDF fallback may take longer while Docling downloads its models.
 
 Stop each server with **Ctrl+C**. Data lives in `backend/data/` (database, parsed papers, memory files).
 
@@ -67,23 +73,24 @@ Stop each server with **Ctrl+C**. Data lives in `backend/data/` (database, parse
 
 ### 4.1 `backend/.env`
 
-Everything is optional except `OPENAI_API_KEY` if you want AI features. Settings with a `PM_` prefix belong to the app.
+Everything is optional except `GEMINI_API_KEY` if you want the default Gemini AI features. Settings with a `PM_` prefix belong to the app.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `OPENAI_API_KEY` | — | Enables all AI features. Without it the app still works: plans fall back to rules, and AI buttons explain why they're unavailable. |
+| `GEMINI_API_KEY` | — | Enables all AI features with the default Gemini 3.5 Flash-Lite model. Without it the app still works: plans fall back to rules, and AI buttons explain why they're unavailable. |
+| `OPENAI_API_KEY` | — | Optional; required only if you change a model alias or task to an `openai/<model>` reference. |
 | `S2_API_KEY` | — | Free [Semantic Scholar](https://www.semanticscholar.org/product/api) key. Makes TLDR / metadata lookups reliable (the keyless pool is often rate-limited). |
 | `PM_SESSION_SECRET` | `dev-only-change-me` | Signs the login cookie. **Change it** for any shared deployment. |
 | `PM_SESSION_MAX_AGE_DAYS` | `30` | How long a login lasts. |
 | `PM_DATA_DIR` | `backend/data` | Where the database, papers, figures and memory files are stored. |
 | `PM_DATABASE_URL` | SQLite in `PM_DATA_DIR` | Any SQLAlchemy URL (e.g. Postgres) if you outgrow SQLite. |
 | `PM_ALLOWED_SOURCES` | `["arxiv"]` | Ways to add a paper. Also implemented but not yet well tested: `"doi"`, `"pdf_url"`, `"upload"` — e.g. `PM_ALLOWED_SOURCES='["arxiv","upload"]'`. The Add page adapts. |
-| `PM_PARSER` | `docling` | `docling` (better layout, tables, figures) or `pymupdf` (fast, no ML). |
+| `PM_PARSER` | `docling` | PDF fallback only: `docling` (better layout, tables, figures) or `pymupdf` (fast, no ML). |
 | `PM_PARSE_TIMEOUT` | `300` | Seconds before a stalled Docling parse falls back to the fast parser. |
 | `PM_DEV_MODE` | `true` | Enables the developer page (`/dev/models`) and usage export. Set `false` for a study deployment. |
 | `PM_DEV_AUTO_LOGIN` | — | e.g. `demo`: skips the login page while developing. **Never** use in a shared deployment. |
 | `PM_LLM_FAKE` | `false` | `1` = a fake model that returns empty-but-valid answers (tests / offline demos). |
-| `PM_MODEL__<TASK>` | — | Override one task's model, e.g. `PM_MODEL__EXPLAIN=fast` or `PM_MODEL__EXPLAIN=openai/gpt-6-luna`. |
+| `PM_MODEL__<TASK>` | — | Override one task's model, e.g. `PM_MODEL__EXPLAIN=fast` or `PM_MODEL__EXPLAIN=gemini/gemini-3.5-flash-lite`. |
 | `PM_CORS_ORIGINS` | `localhost:5173` | Only needed if the frontend is served from another origin. |
 
 ### 4.2 Which model does what — `backend/config/models.yaml`
@@ -93,9 +100,9 @@ mapped to an alias, and the aliases to models:
 
 ```yaml
 aliases:
-  fast: openai/gpt-6-luna
-  main: openai/gpt-6-luna
-  deep: openai/gpt-6-luna
+  fast: gemini/gemini-3.5-flash-lite
+  main: gemini/gemini-3.5-flash-lite
+  deep: gemini/gemini-3.5-flash-lite
 tasks:
   explain: { model: main, max_tokens: 1200 }
   define_short: { model: fast, max_tokens: 300 }

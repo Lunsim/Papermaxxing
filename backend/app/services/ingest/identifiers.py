@@ -7,7 +7,7 @@ from dataclasses import dataclass
 _ARXIV_NEW = r"\d{4}\.\d{4,5}"
 _ARXIV_OLD = r"[a-z\-]+(?:\.[A-Z]{2})?/\d{7}"
 _ARXIV_ID = rf"(?:{_ARXIV_NEW}|{_ARXIV_OLD})"
-_ARXIV_URL_RE = re.compile(rf"arxiv\.org/(?:abs|pdf|html)/({_ARXIV_ID})(?:v\d+)?", re.I)
+_ARXIV_URL_RE = re.compile(rf"arxiv\.org/(?:abs|pdf|html|src)/({_ARXIV_ID})(?:v\d+)?", re.I)
 _ARXIV_PREFIX_RE = re.compile(rf"^arxiv:\s*({_ARXIV_ID})(?:v\d+)?$", re.I)
 _ARXIV_BARE_RE = re.compile(rf"^({_ARXIV_NEW})(?:v\d+)?$")
 _DOI_RE = re.compile(r"(10\.\d{4,9}/[^\s\"<>]+)", re.I)

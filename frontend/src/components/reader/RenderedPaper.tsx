@@ -31,7 +31,8 @@ export function RenderedPaper({ render, readingId, initialSentence, initialRef, 
   // ---- lazy generation: one section at a time — the earliest unwritten section near the viewport ----
   useEffect(() => {
     const root = ref.current
-    if (!root) return
+    // Do not spend AI requests generating an outdated version.
+    if (!root || render.stale) return
     const near = new Set<string>()
     let timer: number | undefined
     const request = () => {
@@ -59,7 +60,7 @@ export function RenderedPaper({ render, readingId, initialSentence, initialRef, 
       io.disconnect()
       window.clearTimeout(timer)
     }
-  }, [render.id, render.sections, readingId, qc])
+  }, [render.id, render.sections, render.stale, readingId, qc])
 
   // A new render version starts with nothing requested.
   useEffect(() => {
@@ -234,7 +235,7 @@ function SectionView({ section: s, render, readingId, canExpand }: { section: Re
         <>
           {head && <SectionHeading section={head} />}
           <div className="mb-6 animate-pulse space-y-2" aria-live="polite">
-            <p className="hint">✦ Writing this section for you…</p>
+            <p className="hint">{render.stale ? 'Refresh this version to continue.' : ai ? '✦ Writing this section for you…' : 'Loading original section…'}</p>
             <div className="h-3 w-full bg-surface" />
             <div className="h-3 w-11/12 bg-surface" />
             <div className="h-3 w-4/5 bg-surface" />

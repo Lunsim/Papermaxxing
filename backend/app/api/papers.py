@@ -159,7 +159,7 @@ def get_figure(paper_id: int, name: str, _: User = Depends(current_user)):
     path = storage.figures_dir(paper_id) / name
     if not path.exists():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Figure not found.")
-    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "private, no-cache"})
 
 
 @router.get("/{paper_id}/thumb.png", response_class=FileResponse)
@@ -167,4 +167,4 @@ def get_thumb(paper_id: int, _: User = Depends(current_user)):
     path = storage.thumb_path(paper_id)
     if not path.exists():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No thumbnail yet.")
-    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "private, no-cache"})

@@ -643,7 +643,7 @@ export interface paths {
         put?: never;
         /**
          * Activate
-         * @description Switch back to an earlier version.
+         * @description Switch back to an earlier version — and to the paper settings that produced it, so settings match what's shown.
          */
         post: operations["activate_api_renders__rv_id__activate_post"];
         delete?: never;
@@ -1145,6 +1145,43 @@ export interface paths {
          * @description Up to 3 questions for this scope: due first, then new; generates more if needed (AI).
          */
         post: operations["next_questions_api_readings__reading_id__quiz_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/readings/{reading_id}/quiz/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Saved Questions
+         * @description Questions the reader explicitly bookmarked for later.
+         */
+        get: operations["saved_questions_api_readings__reading_id__quiz_saved_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quiz/{item_id}/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Saved */
+        put: operations["set_saved_api_quiz__item_id__saved_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1884,7 +1921,7 @@ export interface components {
              * @default main_idea
              * @enum {string}
              */
-            default_goal: "main_idea" | "how_it_works" | "ideas_for_my_work" | "worth_reading";
+            default_goal: "main_idea" | "how_it_works" | "ideas_for_my_work" | "worth_reading" | "full_paper";
             /**
              * Reading Style
              * @default skim_then_key_parts
@@ -1901,7 +1938,7 @@ export interface components {
              * @default main_idea
              * @enum {string}
              */
-            default_goal: "main_idea" | "how_it_works" | "ideas_for_my_work" | "worth_reading";
+            default_goal: "main_idea" | "how_it_works" | "ideas_for_my_work" | "worth_reading" | "full_paper";
             /**
              * Reading Style
              * @default skim_then_key_parts
@@ -2524,6 +2561,8 @@ export interface components {
             origin: string;
             /** Times Answered */
             times_answered: number;
+            /** Saved */
+            saved: boolean;
         };
         /** ReadingOut */
         ReadingOut: {
@@ -2598,7 +2637,7 @@ export interface components {
              * @default main_idea
              * @enum {string}
              */
-            goal: "main_idea" | "how_it_works" | "ideas_for_my_work" | "worth_reading" | "custom";
+            goal: "main_idea" | "how_it_works" | "ideas_for_my_work" | "worth_reading" | "full_paper" | "custom";
             /**
              * Goal Custom
              * @default
@@ -2640,7 +2679,7 @@ export interface components {
              * @default main_idea
              * @enum {string}
              */
-            goal: "main_idea" | "how_it_works" | "ideas_for_my_work" | "worth_reading" | "custom";
+            goal: "main_idea" | "how_it_works" | "ideas_for_my_work" | "worth_reading" | "full_paper" | "custom";
             /**
              * Goal Custom
              * @default
@@ -2792,6 +2831,11 @@ export interface components {
             passage: string;
             /** Selection */
             selection: string;
+        };
+        /** SavedIn */
+        SavedIn: {
+            /** Saved */
+            saved: boolean;
         };
         /** SearchOut */
         SearchOut: {
@@ -5360,6 +5404,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuizQuestion"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saved_questions_api_readings__reading_id__quiz_saved_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reading_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizQuestion"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_saved_api_quiz__item_id__saved_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizQuestion"];
                 };
             };
             /** @description Validation Error */

@@ -29,6 +29,7 @@ class QuizQuestion(_Out):
     options: list[str]
     origin: str
     times_answered: int
+    saved: bool
 
 
 class AnswerIn(BaseModel):
@@ -46,6 +47,10 @@ class AnswerOut(_Out):
 class NextRequest(BaseModel):
     scope: str = "paper"
     only_notes: bool = False
+
+
+class SavedIn(BaseModel):
+    saved: bool
 
 
 class KeyPoint(_Out):
@@ -152,6 +157,25 @@ def next_questions(reading_id: int, body: NextRequest, user: User = Depends(curr
     return items
 
 
+@router.get("/readings/{reading_id}/quiz/saved", response_model=list[QuizQuestion])
+def saved_questions(reading_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Questions the reader explicitly bookmarked for later."""
+    r = _reading(db, reading_id, user)
+    return db.scalars(select(QuizItem).where(QuizItem.reading_id == r.id, QuizItem.saved.is_(True)).order_by(QuizItem.created_at.desc())).all()
+
+
+@router.put("/quiz/{item_id}/saved", response_model=QuizQuestion)
+def set_saved(item_id: int, body: SavedIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    item = db.get(QuizItem, item_id)
+    if not item:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Question not found.")
+    _reading(db, item.reading_id, user)
+    item.saved = body.saved
+    db.commit()
+    db.refresh(item)
+    return item
+
+
 @router.post("/quiz/{item_id}/answer", response_model=AnswerOut)
 def answer(item_id: int, body: AnswerIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     item = db.get(QuizItem, item_id)
@@ -159,6 +183,9 @@ def answer(item_id: int, body: AnswerIn, user: User = Depends(current_user), db:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Question not found.")
     r = _reading(db, item.reading_id, user)
     correct = review.answer(db, item, body.choice)
+    if not item.sources:
+        item.sources = review.cite_existing_question(item, storage.load_source(r.paper_id))
+        db.commit()
     memory.log_event(db, user.id, r.id, "quiz", f"quiz {'right' if correct else 'wrong'}: {' '.join(item.question.split()[:14])}")
     return AnswerOut(correct=correct, answer=item.answer, explanation=item.explanation, sources=item.sources, next_review_days=item.interval_days)
 

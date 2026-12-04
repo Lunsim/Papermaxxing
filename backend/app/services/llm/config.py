@@ -18,7 +18,7 @@ PLACEHOLDER = "REPLACE_WITH"
 @dataclass(frozen=True)
 class ResolvedModel:
     task: str
-    provider: str  # "openai"
+    provider: str  # e.g. "gemini" or "openai"
     model: str  # provider's model id
     alias: str | None  # "main" if it came from an alias
     max_tokens: int

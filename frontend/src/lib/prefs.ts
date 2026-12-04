@@ -62,6 +62,7 @@ export const GOAL_OPTIONS = [
   { value: 'how_it_works', label: 'Learn how it works (methods, details)', short: 'How it works' },
   { value: 'ideas_for_my_work', label: 'Find ideas for my own work', short: 'Ideas for my work' },
   { value: 'worth_reading', label: "Check if it's worth reading", short: 'Worth reading?' },
+  { value: 'full_paper', label: 'Read the full paper', short: 'Full paper' },
 ] as const
 
 export const PRESENTATION_OPTIONS = [

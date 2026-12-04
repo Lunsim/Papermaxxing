@@ -150,7 +150,11 @@ export function AiHelpSection({ prefs, update }: Props) {
         <RadioList
           label="When should AI help"
           options={[
-            { value: 'on_request', label: 'Only when I ask' },
+            {
+              value: 'on_request',
+              label: 'Only when I ask',
+              help: 'AI stays available, but only responds after you click Explain, Ask AI, or select text.',
+            },
             { value: 'mark_words', label: 'Mark hard words so I can click them' },
             { value: 'never', label: "Never (I'll read on my own)" },
           ]}
@@ -224,10 +228,18 @@ export function AfterReadingSection({ prefs, update }: Props) {
   return (
     <Field title="After reading" effect="What the Review page offers when you finish a paper.">
       <div className="space-y-1.5">
-        <Checkbox checked={prefs.after_reading.quiz} onChange={(v) => update((p) => void (p.after_reading.quiz = v))}>
+        <Checkbox
+          checked={prefs.after_reading.quiz}
+          onChange={(v) => update((p) => void (p.after_reading.quiz = v))}
+          help="When on, finishing a paper prompts you to check what stuck with a short quiz. When off, no quiz is suggested after you finish."
+        >
           Give me a short quiz
         </Checkbox>
-        <Checkbox checked={prefs.after_reading.reminders} onChange={(v) => update((p) => void (p.after_reading.reminders = v))}>
+        <Checkbox
+          checked={prefs.after_reading.reminders}
+          onChange={(v) => update((p) => void (p.after_reading.reminders = v))}
+          help="When on, you can be prompted to revisit the paper later. When off, no review reminder is suggested or scheduled."
+        >
           Remind me to review later
         </Checkbox>
       </div>

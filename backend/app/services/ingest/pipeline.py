@@ -2,7 +2,7 @@
 
 1. metadata fast path (title, abstract, TLDR) — shown in the UI before parsing finishes
 2. download the PDF (links only)
-3. parse layout → sentences, sections, figures (docling, falling back to pymupdf)
+3. parse arXiv HTML → LaTeXML → PDF layout (docling, falling back to pymupdf)
 4. if the upload had no identifiers, match the parsed title on Semantic Scholar
 5. TLDR fallback: ask the LLM if no TLDR came from Semantic Scholar (skipped if AI isn't configured)
 
@@ -156,7 +156,9 @@ def _ingest(paper_id: int, report: JobReporter, pdf_url: str | None) -> None:
 
     # 3. parse
     _update(paper_id, status="parsing")
-    source = parse_pdf(paper_id, pdf, lambda p, m: report(0.2 + 0.7 * p, m))
+    with SessionLocal() as db:
+        arxiv_id = db.get(Paper, paper_id).arxiv_id
+    source = parse_paper(paper_id, pdf, lambda p, m: report(0.2 + 0.7 * p, m), arxiv_id=arxiv_id)
 
     # 4. fill gaps from the parsed document
     with SessionLocal() as db:
@@ -250,6 +252,35 @@ def run_docling_subprocess(paper_id: int, pdf: Path, figs: Path, progress, *, ti
         if proc.is_alive():
             proc.kill()
         proc.join(timeout=5)
+
+
+def parse_paper(paper_id: int, pdf: Path, progress, *, arxiv_id: str | None = None) -> "storage.SourceDoc":
+    """Prefer structured arXiv content; retain the original PDF fallback."""
+    if arxiv_id:
+        from app.services.ingest.parse_arxiv import parse_arxiv_html, parse_arxiv_tex
+
+        for name, parser in (("arxiv-html", parse_arxiv_html), ("arxiv-latexml", parse_arxiv_tex)):
+            figs = storage.figures_dir(paper_id)
+            for old in figs.glob("*.png"):
+                old.unlink()
+            builder = SourceBuilder(paper_id, pdf, figs, name)
+            try:
+                progress(0.0, f"Trying {name}…")
+                parser(arxiv_id, builder)
+                source = builder.build()
+                if not source.sentences or not source.sections:
+                    raise ValueError("Empty structured document")
+                with fitz.open(pdf) as original:
+                    original[0].get_pixmap(dpi=40).save(storage.thumb_path(paper_id))
+                storage.save_source(source)
+                log.info("Paper %s parsed with %s (%s figures/tables)", paper_id, source.parser, len(source.figures))
+                return source
+            except Exception as exc:
+                log.warning("%s unavailable for %s; trying next parser: %s", name, arxiv_id, exc)
+            finally:
+                if not builder.pdf.is_closed:
+                    builder.pdf.close()
+    return parse_pdf(paper_id, pdf, progress)
 
 
 def parse_pdf(paper_id: int, pdf: Path, progress) -> "storage.SourceDoc":

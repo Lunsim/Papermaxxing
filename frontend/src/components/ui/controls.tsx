@@ -110,7 +110,7 @@ export function RadioList<T extends string>({
   onChange,
   label,
 }: {
-  options: (Option<T> & { hint?: string })[]
+  options: (Option<T> & { hint?: string; help?: string })[]
   value: T
   onChange: (v: T) => void
   label: string
@@ -119,30 +119,69 @@ export function RadioList<T extends string>({
   return (
     <div role="radiogroup" aria-label={label} className="space-y-1.5">
       {options.map((o) => (
-        <label key={o.value} className="flex cursor-pointer items-start gap-2">
-          <input
-            type="radio"
-            name={name}
-            checked={value === o.value}
-            onChange={() => onChange(o.value)}
-            className="mt-1 size-3.5 accent-[var(--fg)]"
-          />
-          <span>
-            {o.label}
-            {o.hint && <span className="block hint">{o.hint}</span>}
-          </span>
-        </label>
+        <div key={o.value} className="flex items-start gap-1">
+          <label className="flex min-w-0 cursor-pointer items-start gap-2">
+            <input
+              type="radio"
+              name={name}
+              checked={value === o.value}
+              onChange={() => onChange(o.value)}
+              className="mt-1 size-3.5 accent-[var(--fg)]"
+            />
+            <span>
+              {o.label}
+              {o.hint && <span className="block hint">{o.hint}</span>}
+            </span>
+          </label>
+          {o.help && <HelpTip text={o.help} />}
+        </div>
       ))}
     </div>
   )
 }
 
-export function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+export function HelpTip({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
   return (
+    <span className="relative -mt-px shrink-0">
+      <button
+        type="button"
+        className="inline-flex size-3.5 items-center justify-center text-[10px] leading-none text-muted opacity-60 hover:opacity-100 focus:opacity-100 focus:outline-none"
+        aria-label="More information"
+        aria-describedby={open ? id : undefined}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+      >
+        ?
+      </button>
+      {open && (
+        <span id={id} role="tooltip" className="absolute left-0 top-full z-10 mt-1 w-64 border border-line bg-bg px-2 py-1.5 text-xs text-fg shadow-sm">
+          {text}
+        </span>
+      )}
+    </span>
+  )
+}
+
+export function Checkbox({ checked, onChange, children, help }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; help?: string }) {
+  const checkbox = (
     <label className="flex cursor-pointer items-start gap-2">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 size-3.5 accent-[var(--fg)]" />
       <span>{children}</span>
     </label>
+  )
+  return help ? (
+    <div className="flex items-start gap-1">
+      {checkbox}
+      <HelpTip text={help} />
+    </div>
+  ) : (
+    checkbox
   )
 }
 

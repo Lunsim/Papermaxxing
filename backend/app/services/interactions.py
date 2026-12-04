@@ -340,7 +340,7 @@ changes: up to 4 short bullet descriptions of what you changed.
 NOTE: {p['body']}""", schema_name="refined_note"))
 
 register(TaskSpec("quiz_from_notes", _Qs, lambda ctx, p: f"""Write {p['n']} multiple-choice review questions that test what these notes are about (using the paper as the source of truth).
-Each: 3 options with exactly one correct, answer_index, a one-sentence explanation, src = supporting sentence ids. Avoid trick questions.
+Each: 3 options with exactly one correct, answer_index, a one-sentence explanation, src = 1–3 supporting sentence IDs that directly justify the correct answer. src must never be empty. Avoid trick questions.
 
 NOTES:
 {p['notes']}""", schema_name="questions"))
@@ -368,11 +368,14 @@ def questions_from_notes(db: Session, ctx: TaskContext, notes: list[Note]) -> in
     for q in out.questions:
         if not (2 <= len(q.options) <= 5 and 0 <= q.answer_index < len(q.options)):
             continue
+        sources = [x for x in q.src if x in known]
+        if not sources:
+            continue
         order = list(range(len(q.options)))
         random.Random(q.question).shuffle(order)  # models tend to put the answer first
         options = [q.options[i] for i in order]
         db.add(QuizItem(reading_id=ctx.reading_id, origin="notes", kind="mcq", question=q.question, options=options,
-                        answer=q.options[q.answer_index], explanation=q.explanation, sources=[x for x in q.src if x in known]))
+                        answer=q.options[q.answer_index], explanation=q.explanation, sources=sources))
         created += 1
     db.commit()
     return created
