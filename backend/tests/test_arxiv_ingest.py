@@ -1,4 +1,5 @@
 import io
+import os
 import tarfile
 
 import pymupdf
@@ -121,7 +122,8 @@ def test_latexml_conversion_uses_isolation(tmp_path, monkeypatch):
     assert "--network=none" in cmd and "--read-only" in cmd
     assert "--pull=never" in cmd and "--cap-drop=ALL" in cmd
     assert f"type=bind,src={source},dst=/source,readonly" in cmd
-    assert "latexmlc" in cmd and "--format=html5" in cmd
+    assert "latexmlc" in cmd and "--format=html5" in cmd and "--pmml" in cmd
+    assert not any("pandoc" in arg for arg in cmd)
     assert commands[-1][1:3] == ["rm", "-f"]
 
 
@@ -178,10 +180,61 @@ def test_parser_priority(tmp_path, monkeypatch, succeed_at, expected):
     monkeypatch.setattr(pipeline, "parse_pdf", lambda *args: calls.append("pdf") or "pdf")
     result = pipeline.parse_paper(1, tmp_path / "paper.pdf", lambda *args: None, arxiv_id="2503.02003")
     assert calls == expected
-    assert (result == "pdf") if succeed_at == "pdf" else (result.parser == f"arxiv-{succeed_at}")
+    if succeed_at == "pdf":
+        assert result == "pdf"
+    else:
+        assert result.parser == {"html": "arxiv-html", "tex": "arxiv-latexml"}[succeed_at]
 
 
 def test_non_arxiv_goes_directly_to_pdf(tmp_path, monkeypatch):
     from app.services.ingest import pipeline
     monkeypatch.setattr(pipeline, "parse_pdf", lambda *args: "pdf")
     assert pipeline.parse_paper(1, tmp_path / "paper.pdf", lambda *args: None) == "pdf"
+
+
+@pytest.mark.skipif(os.getenv("PM_TEST_LATEXML") != "1", reason="requires locally built LaTeXML Docker image")
+def test_latexml_end_to_end(tmp_path):
+    """Exercise the real converter, not a mocked subprocess; opt in locally."""
+    from app.services.ingest.parse_arxiv import _convert_latexml
+
+    root = tmp_path / "source"
+    output = tmp_path / "output"
+    root.mkdir()
+    output.mkdir()
+    main = root / "main.tex"
+    main.write_text(r"""
+\documentclass{article}
+\title{A small scientific paper}
+\begin{document}
+\maketitle
+\begin{abstract}This is an abstract.\end{abstract}
+\section{Introduction}
+A sentence before a table. The expression $x^2$ appears here.
+
+\begin{table}
+\centering
+\begin{tabular}{lc}
+Method & Score \\
+Example & 90 \\
+\end{tabular}
+\caption{Scores for the experiment.
+
+A second paragraph in the caption.}
+\end{table}
+
+A second body paragraph.
+\end{document}
+""", encoding="utf-8")
+    _convert_latexml(root, main, output)
+    html = (output / "paper.html").read_bytes()
+    b = _builder(tmp_path, "arxiv-latexml")
+    try:
+        parse_html_document(html, b, lambda name: (output / name).read_bytes())
+        doc = b.build()
+        assert doc.parser == "arxiv-latexml"
+        assert doc.title and "A small scientific paper" in doc.title
+        assert any("A second body paragraph" in s.text for s in doc.sentences)
+        assert any(f.kind == "table" and "90" in (f.table_markdown or "") for f in doc.figures)
+    finally:
+        if not b.pdf.is_closed:
+            b.pdf.close()

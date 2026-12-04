@@ -259,7 +259,7 @@ def parse_paper(paper_id: int, pdf: Path, progress, *, arxiv_id: str | None = No
     if arxiv_id:
         from app.services.ingest.parse_arxiv import parse_arxiv_html, parse_arxiv_tex
 
-        for name, parser in (("arxiv-html", parse_arxiv_html), ("arxiv-tex", parse_arxiv_tex)):
+        for name, parser in (("arxiv-html", parse_arxiv_html), ("arxiv-latexml", parse_arxiv_tex)):
             figs = storage.figures_dir(paper_id)
             for old in figs.glob("*.png"):
                 old.unlink()

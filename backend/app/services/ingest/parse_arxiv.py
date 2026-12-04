@@ -441,7 +441,7 @@ def _convert_latexml(root: Path, main: Path, output: Path):
         "--mount", f"type=bind,src={root},dst=/source,readonly",
         "--mount", f"type=bind,src={output},dst=/output",
         "--workdir", workdir, "-e", "HOME=/tmp",
-        LATEXML_IMAGE, "latexmlc", "--format=html5", "--mathtex", "--timeout=120",
+        LATEXML_IMAGE, "latexmlc", "--format=html5", "--pmml", "--mathtex", "--timeout=120",
         "--destination=/output/paper.html", "./" + main.name,
     ]
     try:

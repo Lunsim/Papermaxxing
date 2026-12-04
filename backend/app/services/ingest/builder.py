@@ -59,7 +59,7 @@ class SourceBuilder:
         self._n_par = 0
         self._n_sent = 0
         self._n_eq = 0
-        self.structured = parser in ("arxiv-html", "arxiv-tex")
+        self.structured = parser in ("arxiv-html", "arxiv-latexml", "arxiv-tex")  # retain legacy parser label
         self._last_text: Paragraph | None = None  # for joining paragraphs split by page breaks
 
     # ---------- ids ----------

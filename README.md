@@ -21,7 +21,7 @@ prototype/  The original HTML wireframes
 - An **OpenAI API key** (optional but needed for every AI feature)
 - About 3 GB of disk space — Docling (the PDF layout parser) pulls in PyTorch and downloads its models on first use
 - Google Chrome — only for the end-to-end tests
-- **Docker** (optional) — enables isolated LaTeXML conversion of original TeX when arXiv HTML is unavailable. Build the converter image once from `backend`: `docker build -t papermaxxing-latexml:local -f latexml.Dockerfile .`. If Docker or the image is unavailable, PDF parsing still works. Pandoc is no longer used.
+- **Docker** (optional) — enables isolated LaTeXML conversion of original TeX when arXiv HTML is unavailable. Build the converter image once from `backend`: `docker build -t papermaxxing-latexml:local - < latexml.Dockerfile`. If Docker or the image is unavailable, PDF parsing still works. LaTeXML is the sole TeX converter; no Pandoc or pylatexenc installation is needed. The build reads only the Dockerfile from stdin, not the backend directory. After building, optionally run `PM_TEST_LATEXML=1 uv run pytest tests/test_arxiv_ingest.py -v` from `backend` to exercise an actual isolated TeX-to-HTML conversion.
 
 ## 2. First-time setup
 
@@ -58,7 +58,7 @@ npm run dev
 Open **http://localhost:5173**, create an account (or log in with `demo` / `demo`), and add a paper with an
 arXiv link such as `https://arxiv.org/abs/1706.03762`.
 
-> New arXiv imports try arXiv HTML → original TeX archive (LaTeXML in a network-disabled Docker container) → Docling → PyMuPDF. The PDF is retained for thumbnails. HTML/TeX imports preserve paragraphs, headings, simple structured tables and supported original figure assets. Failed individual panels/tables are marked in the reader rather than discarding the entire document. Math is retained as text/TeX; page locations may be unknown. Document-level failures fall back to the next parser. Existing imports are reused to preserve notes and sentence IDs. For local development only, remove the paper from all libraries, stop the backend, and run `uv run python -m app.services.ingest.reprocess PAPER_ID` from `backend`; restart and add the same paper again. This refuses to invalidate papers with reading records or active ingestion. The stored `source.json` and paper API report the selected parser (`arxiv-html`, `arxiv-tex` for LaTeXML, `docling@…`, or `pymupdf`).
+> New arXiv imports try arXiv HTML → original TeX archive (LaTeXML in a network-disabled Docker container) → Docling → PyMuPDF. The PDF is retained for thumbnails. HTML/TeX imports preserve paragraphs, headings, simple structured tables and supported original figure assets. Failed individual panels/tables are marked in the reader rather than discarding the entire document. Math is retained as text/TeX; page locations may be unknown. Document-level failures fall back to the next parser. Existing imports are reused to preserve notes and sentence IDs. For local development only, remove the paper from all libraries, stop the backend, and run `uv run python -m app.services.ingest.reprocess PAPER_ID` from `backend`; restart and add the same paper again. This refuses to invalidate papers with reading records or active ingestion. The stored `source.json` and paper API report the selected parser (`arxiv-html`, `arxiv-latexml` (older cached imports may report `arxiv-tex`), `docling@…`, or `pymupdf`).
 >
 > The first PDF fallback may take longer while Docling downloads its models.
 
