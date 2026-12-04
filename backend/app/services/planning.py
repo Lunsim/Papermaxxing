@@ -116,6 +116,15 @@ def heuristic_plan(source: SourceDoc, eff: EffectiveSettings, note: str = "") ->
     return Plan(items=items, source="heuristic", total_minutes=_total(items), note=note)
 
 
+def full_paper_plan(source: SourceDoc, eff: EffectiveSettings) -> Plan:
+    """A deliberate full read: no AI planning or time-budget reductions."""
+    items = [
+        PlanItem(section_id=s.id, title=s.title, action="read", minutes=s.minutes(eff.familiarity), full_minutes=s.minutes(eff.familiarity), why="Read the full paper")
+        for s in outline(source)
+    ]
+    return Plan(items=items, source="heuristic", total_minutes=_total(items), note="All sections are set to read.")
+
+
 def _total(items: list[PlanItem]) -> int:
     return sum(i.minutes for i in items if i.action in ("read", "skim"))
 
@@ -143,7 +152,7 @@ Rules:
 - action: "read" (central to the goal), "skim" (get the gist), "optional" (only if time remains), "skip" (not needed).
 - minutes: time for that action at this reader's speed; use the given full-read estimate (skim ≈ a third of it; skip = 0; optional = full estimate).
 - The sum of minutes over read+skim items should fit the time budget (60 means "1 hour or more": be generous).
-- Always read the abstract. why: at most 8 words, specific to this reader's goal.
+- Always read the abstract. why: one short sentence (at most 8 words), specific to this reader's goal.
 - prereqs: 0–4 concepts this reader should know before starting (fewer for experts), each with a short why.
 - goal_items: 2–4 short, checkable outcomes for this goal.
 - goal_fit: score 0–1 for how well this paper can serve the goal and the reader's question; list what it addresses and what it does not.
@@ -173,6 +182,8 @@ def _user_prompt(paper: Paper, source: SourceDoc, eff: EffectiveSettings, prefs:
 
 
 def compute_plan(paper: Paper, source: SourceDoc, eff: EffectiveSettings, prefs: Preferences, *, user_id: int | None = None, reading_id: int | None = None) -> Plan:
+    if eff.goal == "full_paper":
+        return full_paper_plan(source, eff)
     try:
         res = llm.generate(
             "compute_plan",
@@ -204,7 +215,7 @@ def _validate(raw: _LLMPlan, source: SourceDoc, eff: EffectiveSettings) -> Plan:
         action = "read" if re.search(r"abstract", s.title, re.I) else got.action
         cap = max(1, round(full[s.id] * 1.5))
         minutes = 0 if action == "skip" else min(max(got.minutes, 1), cap)
-        items.append(PlanItem(section_id=s.id, title=s.title, action=action, minutes=minutes, full_minutes=full[s.id], why=got.why[:80]))  # type: ignore[arg-type]
+        items.append(PlanItem(section_id=s.id, title=s.title, action=action, minutes=minutes, full_minutes=full[s.id], why=_one_sentence(got.why)))  # type: ignore[arg-type]
     _fit_budget(items, full, eff.time_budget)
     fit = raw.goal_fit
     fit.score = min(max(fit.score, 0.0), 1.0)
@@ -218,3 +229,10 @@ def _validate(raw: _LLMPlan, source: SourceDoc, eff: EffectiveSettings) -> Plan:
         source="ai",
         total_minutes=_total(items),
     )
+
+
+def _one_sentence(text: str) -> str:
+    """Keep compact plan rationales to one displayable sentence."""
+    text = " ".join(text.split())[:160]
+    match = re.search(r"[.!?](?:\s|$)", text)
+    return text[: match.end()].strip() if match else text

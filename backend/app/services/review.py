@@ -6,6 +6,7 @@ extra text, no examples, and avoid duplicate questions by listing existing ones 
 """
 
 import random
+import re
 from datetime import datetime, timedelta, timezone
 
 from pydantic import BaseModel
@@ -62,6 +63,32 @@ def in_scope(item: QuizItem, scope: str, source) -> bool:
     return False
 
 
+def _matching_sources(question: str, answer: str, explanation: str, source) -> list[str]:
+    """Find the most relevant paper sentences for a quiz question."""
+    if source is None:
+        return []
+    terms = {
+        word.lower()
+        for word in re.findall(r"[A-Za-z][A-Za-z0-9_-]{2,}", " ".join([question, answer, explanation]))
+        if word.lower() not in {"that", "this", "with", "from", "which", "what", "does", "into", "when", "then", "than", "they", "their", "about", "would", "could"}
+    }
+    ranked = []
+    for sentence in source.sentences:
+        words = set(re.findall(r"[A-Za-z][A-Za-z0-9_-]{2,}", sentence.text.lower()))
+        score = len(terms & words)
+        if score:
+            ranked.append((score, sentence.id))
+    ranked.sort(reverse=True)
+    return [sentence_id for _, sentence_id in ranked[:2]]
+
+
+def cite_existing_question(item: QuizItem, source) -> list[str]:
+    """Find a useful source link for questions created before citations were required."""
+    if item.sources or source is None:
+        return list(item.sources or [])
+    return _matching_sources(item.question, item.answer, item.explanation, source)
+
+
 # ---------------------------------------------------------------- tasks
 
 class _Q(BaseModel):
@@ -88,7 +115,7 @@ class _Compare(BaseModel):
 
 
 register(TaskSpec("quiz_generate", _Qs, lambda ctx, p: f"""Write {p['n']} multiple-choice review questions about {p['scope']}, for this reader.
-Each: one clear question; 3 options, exactly one correct; answer_index; a one-sentence explanation; src = supporting sentence ids.
+Each: one clear question; 3 options, exactly one correct; answer_index; a one-sentence explanation; src = 1–3 supporting sentence IDs that directly justify the correct answer. src must never be empty.
 Test understanding, not trivia. Don't repeat these existing questions: {p['existing'] or 'none'}.""", schema_name="questions"))
 
 register(TaskSpec("summary_compare", _Compare, lambda ctx, p: f"""The reader summarized {p['scope']} in their own words (below).
@@ -118,10 +145,13 @@ def next_questions(db: Session, ctx: TaskContext, reading: Reading, scope: str, 
         for gq in out.questions:
             if not (2 <= len(gq.options) <= 5 and 0 <= gq.answer_index < len(gq.options)):
                 continue
+            sources = [x for x in gq.src if x in known] or _matching_sources(gq.question, gq.options[gq.answer_index], gq.explanation, ctx.source)
+            if not sources:
+                continue
             order = list(range(len(gq.options)))
             random.Random(gq.question).shuffle(order)  # models tend to put the answer first
             item = QuizItem(reading_id=reading.id, origin="auto", kind="mcq", question=gq.question, options=[gq.options[i] for i in order],
-                            answer=gq.options[gq.answer_index], explanation=gq.explanation, sources=[x for x in gq.src if x in known], scope=scope)
+                            answer=gq.options[gq.answer_index], explanation=gq.explanation, sources=sources, scope=scope)
             db.add(item)
             picked.append(item)
         db.commit()

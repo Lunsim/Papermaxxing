@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 
 from app.schemas.prefs import Preferences
@@ -63,6 +65,20 @@ def test_how_it_works_reads_the_method():
     eff = S.resolve(Preferences(), ReadingSettings(goal="how_it_works", familiarity="expert", time_budget=60))
     plan = planning.heuristic_plan(make_source(), eff)
     assert next(i for i in plan.items if i.section_id == "sec-3").action == "read"
+
+
+def test_full_paper_goal_reads_every_section_without_ai(monkeypatch):
+    eff = S.resolve(Preferences(), ReadingSettings(goal="full_paper", familiarity="some", time_budget=15))
+
+    def should_not_generate(*args, **kwargs):
+        raise AssertionError("full-paper mode must not call AI plan generation")
+
+    monkeypatch.setattr(planning.llm, "generate", should_not_generate)
+    plan = planning.compute_plan(SimpleNamespace(id=1), make_source(), eff, Preferences())
+
+    assert plan.source == "heuristic"
+    assert all(item.action == "read" and item.minutes == item.full_minutes for item in plan.items)
+    assert plan.total_minutes == sum(item.full_minutes for item in plan.items)
 
 
 def test_strict_schema_is_openai_compatible():

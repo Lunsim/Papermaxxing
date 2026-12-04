@@ -12,6 +12,7 @@ GOAL_TEXT = {
     "how_it_works": "Learn how it works (methods, details)",
     "ideas_for_my_work": "Find ideas for my own work",
     "worth_reading": "Check if it's worth reading",
+    "full_paper": "Read the full paper",
 }
 
 PLAN_FIELDS = ("goal", "goal_custom", "familiarity", "time_budget", "find_out")

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.prefs import Level
 
-Goal = Literal["main_idea", "how_it_works", "ideas_for_my_work", "worth_reading", "custom"]
+Goal = Literal["main_idea", "how_it_works", "ideas_for_my_work", "worth_reading", "full_paper", "custom"]
 PresentationMode = Literal["original", "expanded", "summarized"]
 ExplainWith = Literal["plain", "examples", "math"]
 

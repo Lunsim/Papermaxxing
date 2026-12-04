@@ -108,6 +108,7 @@ class QuizItem(Base):
     explanation: Mapped[str] = mapped_column(Text, default="")
     sources: Mapped[list] = mapped_column(JSON, default=list)
     scope: Mapped[str] = mapped_column(String(120), default="paper")  # paper | section:<id> | concept:<term> | goal
+    saved: Mapped[bool] = mapped_column(default=False, index=True)
     # Spaced repetition (SM-2-lite, PLAN.md §6.9)
     ease: Mapped[float] = mapped_column(Float, default=2.0)
     interval_days: Mapped[float] = mapped_column(Float, default=0.0)
