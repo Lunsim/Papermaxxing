@@ -25,7 +25,7 @@ from PIL import Image, ImageDraw
 
 from app.core.config import get_settings
 from app.services.ingest.builder import SourceBuilder
-from app.services.ingest.render_svg import BrowserlessRenderer
+from app.services.ingest.render_svg import ChromiumRenderer
 from app.services.ingest.metadata import USER_AGENT
 
 log = logging.getLogger(__name__)
@@ -126,22 +126,18 @@ def _image(data):
         return rgb
 
 
-def _render_panel(data, remote_renderer=None):
+def _render_panel(data, chromium_renderer=None):
     try:
         return _image(data)
     except Exception as exc:
-        if remote_renderer is None or b"<svg" not in data[:4096].lower():
+        if chromium_renderer is None or b"<svg" not in data[:4096].lower():
             raise
-        log.info("Local SVG conversion failed (%s); trying Browserless", exc)
-        return remote_renderer.render(data)
+        log.info("Local SVG conversion failed (%s); trying Chromium", exc)
+        return chromium_renderer.render(data)
 
 
-def _remote_renderer():
-    settings = get_settings()
-    token = settings.browserless_api_key
-    if token and token.get_secret_value().strip() and settings.browserless_max_calls:
-        return BrowserlessRenderer(token.get_secret_value().strip(), settings.browserless_max_calls)
-    return None
+def _chromium_renderer():
+    return ChromiumRenderer(get_settings().chromium_svg_max_panels)
 
 
 def _missing_panel():
@@ -235,7 +231,7 @@ def _table(node):
     return "\n".join([line(grid[0]), line(["---"] * width)] + [line(r) for r in grid[1:]])
 
 
-def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, remote_renderer=None):
+def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, chromium_renderer=None):
     soup = BeautifulSoup(html, "html.parser")
     root = soup.select_one("article.ltx_document, article, main") or soup.body
     if root is None:
@@ -278,11 +274,11 @@ def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, remote_r
                 if panel.name == "img":
                     src = panel["src"]
                     data = _embedded_image(src)
-                    image = _render_panel(data if data is not None else resolve_asset(src), remote_renderer)
+                    image = _render_panel(data if data is not None else resolve_asset(src), chromium_renderer)
                 else:
                     if not panel.get("xmlns"):
                         panel["xmlns"] = "http://www.w3.org/2000/svg"
-                    image = _render_panel(str(panel).encode("utf-8"), remote_renderer)
+                    image = _render_panel(str(panel).encode("utf-8"), chromium_renderer)
                 if image.width * image.height > 2_000_000:
                     ratio = (2_000_000 / (image.width * image.height)) ** 0.5
                     image.thumbnail((max(1, int(image.width * ratio)), max(1, int(image.height * ratio))), Image.Resampling.LANCZOS)
@@ -381,9 +377,9 @@ def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, remote_r
 
 
 def parse_arxiv_html(arxiv_id: str, builder: SourceBuilder):
-    remote = _remote_renderer()
-    # Allow time for the optional remote renderer without exhausting the asset budget.
-    deadline = time.monotonic() + (270 if remote else 90)
+    chromium = _chromium_renderer()
+    # Allow time for Chromium without exhausting the asset download budget.
+    deadline = time.monotonic() + (270 if chromium.max_calls else 90)
     with httpx.Client(timeout=httpx.Timeout(20, connect=8), headers={"User-Agent": USER_AGENT}) as client:
         html, base = _fetch(client, _url(arxiv_id, "html"), 15 * 1024 * 1024, deadline)
         total = 0
@@ -398,7 +394,8 @@ def parse_arxiv_html(arxiv_id: str, builder: SourceBuilder):
                 total += len(data)
                 cache[url] = data
             return cache[url]
-        parse_html_document(html, builder, asset, remote_renderer=remote)
+        with chromium:
+            parse_html_document(html, builder, asset, chromium_renderer=chromium if chromium.max_calls else None)
 
 
 def _safe_path(root, name):
@@ -524,4 +521,5 @@ def parse_arxiv_tex(arxiv_id: str, builder: SourceBuilder):
                     if candidate.is_file() and candidate.resolve().is_relative_to(directory.resolve()) and candidate.stat().st_size <= MAX_DOWNLOAD:
                         return candidate.read_bytes()
             raise ValueError("Missing or oversized TeX asset")
-        parse_html_document(html.read_bytes(), builder, asset, remote_renderer=_remote_renderer())
+        with _chromium_renderer() as chromium:
+            parse_html_document(html.read_bytes(), builder, asset, chromium_renderer=chromium if chromium.max_calls else None)

@@ -1,24 +1,17 @@
-"""Optional, bounded external Chromium rendering for public arXiv SVG panels.
-
-Only the standalone, validated figure markup is submitted, never the full paper,
-reader data, cookies, or other API credentials. Browserless is opt-in.
-"""
+"""Local, sandboxed Chromium rendering of complex SVG figures. No external service."""
 import hashlib
 import io
-import json
 import logging
+import os
+import tempfile
 import re
 import time
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import Request, HTTPRedirectHandler, ProxyHandler, build_opener
 
 from bs4 import BeautifulSoup
 from PIL import Image
 
 log = logging.getLogger(__name__)
 
-ENDPOINT = "https://production-sfo.browserless.io/screenshot"
 MAX_SVG_BYTES = 2 * 1024 * 1024
 MAX_PNG_BYTES = 16 * 1024 * 1024
 MAX_PIXELS = 16_000_000
@@ -30,6 +23,7 @@ radialGradient stop filter feBlend feColorMatrix feComponentTransfer feComposite
 feFlood feGaussianBlur feMerge feMergeNode feOffset feFuncR feFuncG feFuncB feFuncA
 title desc style
 div span p br b strong em i u s small big sub sup pre code blockquote ul ol li
+h1 h2 h3 h4 h5 h6 section article dl dt dd a mark wbr
 table tbody thead tfoot tr td th col colgroup hr center font img
 math mrow mi mn mo mtext mspace ms mfrac msqrt mroot msub msup msubsup
 munder mover munderover mtable mtr mtd mfenced menclose mstyle mphantom
@@ -54,7 +48,7 @@ def _check_css(value):
 
 def _safe_html(data: bytes) -> str:
     if len(data) > MAX_SVG_BYTES:
-        raise ValueError("SVG exceeds remote rendering size limit")
+        raise ValueError("SVG exceeds Chromium rendering size limit")
     # HTML parsing does not load external XML entities or DTDs. We serialize
     # just the SVG element, never declarations or surrounding author markup.
     soup = BeautifulSoup(data.decode("utf-8"), "html.parser")
@@ -63,17 +57,17 @@ def _safe_html(data: bytes) -> str:
         raise ValueError("Expected SVG")
     for tag in [svg, *svg.find_all(True)]:
         if tag.name.lower() not in _ALLOWED:
-            raise ValueError(f"Unsafe or unsupported remote SVG element: {tag.name}")
+            raise ValueError(f"Unsafe or unsupported SVG element: {tag.name}")
         if tag.name == "style":
-            _check_css(tag.get_text())
+            _check_css(tag.decode_contents())
         for attr, raw in list(tag.attrs.items()):
             name = attr.lower().rsplit(":", 1)[-1]
             value = " ".join(raw) if isinstance(raw, list) else str(raw)
             if name.startswith("on") or name in ("base", "srcset", "ping", "action", "formaction", "background", "poster", "data", "srcdoc", "autofocus", "is"):
-                raise ValueError("Unsafe remote SVG attribute")
+                raise ValueError("Unsafe SVG attribute")
             if name in ("href", "src"):
                 if not _FRAGMENT.fullmatch(value) and not _RASTER.fullmatch(value):
-                    raise ValueError("External remote SVG reference")
+                    raise ValueError("External SVG reference")
             elif name == "style" or "url" in value.lower():
                 _check_css(value)
     return (
@@ -85,86 +79,112 @@ def _safe_html(data: bytes) -> str:
     )
 
 
-class _NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
+class ChromiumRenderer:
+    """Lazy, reusable browser per import; a new offline context per SVG."""
 
-
-def _request_png(token: str, html: str, timeout: float) -> bytes:
-    # urllib avoids httpx's INFO request logging, which would expose the token
-    # in Browserless's query-string authentication. Never follow redirects.
-    url = ENDPOINT + "?" + urlencode({"token": token, "timeout": int(timeout * 1000)})
-    payload = {
-        "html": html,
-        "selector": "body > svg",
-        "setJavaScriptEnabled": False,
-        "rejectRequestPattern": ["^https?://", "^file:", "^ftp:", "^ws", "^blob:"],
-        "rejectResourceTypes": ["script", "document", "stylesheet", "font", "xhr", "fetch", "websocket"],
-        "options": {"type": "png", "omitBackground": False},
-    }
-    # Inline HTML is set on about:blank, so no network document navigation is needed.
-    request = Request(url, data=json.dumps(payload).encode(),
-                      headers={"Content-Type": "application/json", "Accept": "image/png"},
-                      method="POST")
-    opener = build_opener(ProxyHandler({}), _NoRedirect())
-    try:
-        with opener.open(request, timeout=timeout) as response:
-            if response.headers.get_content_type() != "image/png":
-                raise ValueError("Browserless did not return a PNG")
-            data = response.read(MAX_PNG_BYTES + 1)
-    except HTTPError as exc:
-        code = exc.code
-        exc.close()
-        # Do not propagate the request URL or response body (may contain secrets).
-        raise RemoteRenderError(f"Browserless HTTP {code}", stop=code in (401, 402, 403, 429)) from None
-    except (URLError, TimeoutError, OSError):
-        raise RemoteRenderError("Browserless connection failed or timed out", stop=True) from None
-    if len(data) > MAX_PNG_BYTES or not data.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise ValueError("Invalid or oversized Browserless PNG")
-    return data
-
-
-class RemoteRenderError(RuntimeError):
-    def __init__(self, message: str, *, stop=False):
-        super().__init__(message)
-        self.stop = stop
-
-
-class BrowserlessRenderer:
-    """One instance per import, with bounded calls/time and in-memory deduplication."""
-
-    def __init__(self, token: str, max_calls: int = 24):
-        self.token = token
+    def __init__(self, max_calls: int = 100):
         self.max_calls = max_calls
         self.calls = 0
         self.deadline = None
-        self.disabled = False
+        self.unavailable = None
         self.cache: dict[str, bytes] = {}
+        self._playwright = None
+        self._browser = None
+        self._profile = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
+    def close(self):
+        if self._browser is not None:
+            try:
+                self._browser.close()
+            except Exception:
+                log.debug("Chromium close failed", exc_info=True)
+            self._browser = None
+        if self._playwright is not None:
+            try:
+                self._playwright.stop()
+            except Exception:
+                log.debug("Playwright close failed", exc_info=True)
+            self._playwright = None
+        if self._profile is not None:
+            self._profile.cleanup()
+            self._profile = None
+
+    def _start(self, timeout_ms):
+        if self._browser is not None:
+            return
+        try:
+            from playwright.sync_api import sync_playwright
+
+            self._playwright = sync_playwright().start()
+            self._profile = tempfile.TemporaryDirectory(prefix="papermaxxing-chromium-")
+            # Do not pass backend API keys or other secrets into Chromium.
+            env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TMPDIR", "TEMP", "TMP", "SYSTEMROOT", "WINDIR") if k in os.environ}
+            env["HOME"] = self._profile.name
+            env["USERPROFILE"] = self._profile.name
+            self._browser = self._playwright.chromium.launch(
+                headless=True, chromium_sandbox=True, timeout=timeout_ms,
+                env=env, args=["--disable-background-networking", "--no-first-run"],
+            )
+        except Exception as exc:
+            self.close()
+            self.unavailable = "Chromium launch failed; run uv run playwright install chromium and ensure the OS sandbox is available"
+            log.warning("%s: %s", self.unavailable, exc)
+            raise RuntimeError(self.unavailable) from None
+
+    def _capture(self, html: str, timeout_ms: int) -> bytes:
+        self._start(timeout_ms)
+        context = self._browser.new_context(
+            java_script_enabled=False, offline=True, service_workers="block",
+            accept_downloads=False, viewport={"width": 1600, "height": 2400},
+            device_scale_factor=1,
+        )
+        try:
+            # Defense in depth: never load external resources or navigate to
+            # a paper-supplied URL; the static HTML also has a restrictive CSP.
+            context.route("**/*", lambda route: route.abort())
+            page = context.new_page()
+            page.set_default_timeout(timeout_ms)
+            page.set_content(html, wait_until="domcontentloaded", timeout=timeout_ms)
+            svg = page.locator("body > svg").first
+            bounds = svg.bounding_box(timeout=timeout_ms)
+            if not bounds or bounds["width"] < 1 or bounds["height"] < 1:
+                raise ValueError("SVG has no visible bounds")
+            if bounds["width"] > 1600 or bounds["height"] > 2400:
+                raise ValueError("SVG exceeds Chromium viewport limits")
+            return svg.screenshot(type="png", animations="disabled", timeout=timeout_ms)
+        finally:
+            context.close()
 
     def render(self, data: bytes) -> Image.Image:
         html = _safe_html(data)
         key = hashlib.sha256(html.encode()).hexdigest()
         if key not in self.cache:
+            if self.unavailable:
+                raise RuntimeError(self.unavailable)
             if self.deadline is None:
                 self.deadline = time.monotonic() + 180
             remaining = self.deadline - time.monotonic()
-            if self.disabled or self.calls >= self.max_calls or remaining < 1:
-                raise ValueError("Browserless rendering budget exhausted or unavailable")
+            if self.calls >= self.max_calls:
+                raise ValueError("Chromium SVG panel limit reached")
+            if remaining < 1:
+                raise TimeoutError("Chromium SVG rendering time budget exhausted")
             self.calls += 1
-            try:
-                png = _request_png(self.token, html, min(25, remaining))
-            except RemoteRenderError as exc:
-                self.disabled = exc.stop
-                raise
-            # Validate before caching so invalid responses do not poison the cache.
+            png = self._capture(html, int(min(15, remaining) * 1000))
+            if len(png) > MAX_PNG_BYTES or not png.startswith(b"\x89PNG\r\n\x1a\n"):
+                raise ValueError("Invalid or oversized Chromium PNG")
             with Image.open(io.BytesIO(png)) as im:
                 if im.format != "PNG" or im.width * im.height > MAX_PIXELS:
-                    raise ValueError("Invalid or oversized Browserless PNG")
+                    raise ValueError("Invalid or oversized Chromium PNG")
                 im.load()
-            # Cache is bounded separately from request count.
             if len(png) <= 2 * 1024 * 1024 and sum(map(len, self.cache.values())) + len(png) <= 16 * 1024 * 1024:
                 self.cache[key] = png
-            log.info("Rendered complex SVG with Browserless (request %s/%s)", self.calls, self.max_calls)
+            log.info("Rendered complex SVG with local Chromium (panel %s/%s)", self.calls, self.max_calls)
         else:
             png = self.cache[key]
         with Image.open(io.BytesIO(png)) as im:

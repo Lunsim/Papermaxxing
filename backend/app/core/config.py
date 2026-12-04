@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -31,9 +31,8 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
     s2_api_key: str | None = Field(default=None, validation_alias="S2_API_KEY")
 
-    # Optional external SVG rendering of public arXiv figures only.
-    browserless_api_key: SecretStr | None = Field(default=None, validation_alias="BROWSERLESS_API_KEY")
-    browserless_max_calls: int = Field(default=24, ge=0, le=100)
+    # Local Chromium fallback for complex SVGs (no external service).
+    chromium_svg_max_panels: int = Field(default=100, ge=0, le=500)
 
     # Use a canned fake LLM (tests / offline demos): PM_LLM_FAKE=1
     llm_fake: bool = False

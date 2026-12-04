@@ -32,6 +32,7 @@ cd Papermaxxing
 # Backend
 cd backend
 uv sync                               # install Python dependencies (first time takes a few minutes)
+uv run playwright install chromium    # local rendering of complex SVG figures
 cp .env.example .env                  # then edit .env — see "Configuration" below
 uv run alembic upgrade head           # create the database (backend/data/papermaxxing.db)
 uv run python -m app.scripts.seed     # optional: a demo account, demo / demo
@@ -60,7 +61,7 @@ arXiv link such as `https://arxiv.org/abs/1706.03762`.
 
 > New arXiv imports try arXiv HTML → original TeX archive (LaTeXML in a network-disabled Docker container) → Docling → PyMuPDF. The PDF is retained for thumbnails. HTML/TeX imports preserve paragraphs, headings, simple structured tables and supported original figure assets. Failed individual panels/tables are marked in the reader rather than discarding the entire document. Math is retained as text/TeX; page locations may be unknown. Document-level failures fall back to the next parser. Existing imports are reused to preserve notes and sentence IDs. For local development only, remove the paper from all libraries, stop the backend, and run `uv run python -m app.services.ingest.reprocess PAPER_ID` from `backend`; restart and add the same paper again. This refuses to invalidate papers with reading records or active ingestion. The stored `source.json` and paper API report the selected parser (`arxiv-html`, `arxiv-latexml` (older cached imports may report `arxiv-tex`), `docling@…`, or `pymupdf`).
 >
-> Optional complex SVG rendering: set `BROWSERLESS_API_KEY` in `backend/.env` with a token from https://www.browserless.io/. PNG/JPEG and supported SVGs still render locally; only failed SVG panels from public arXiv imports are submitted to Browserless's Chromium screenshot API. Scripts and external requests are blocked; unsupported or failed remote renders still receive placeholders. The key enables potentially billable third-party requests (default at most 24 per structured parsing attempt, adjustable via `PM_BROWSERLESS_MAX_CALLS`; 0 disables). No local Chromium installation is needed. The parser order is unchanged. For an existing import, use the guarded reprocess command above.
+> Complex SVG rendering uses local headless Chromium via Playwright. PNG/JPEG and supported SVGs still render locally with the existing fast renderer. Install Chromium with `uv run playwright install chromium` from `backend` (Linux may also need `uv run playwright install --with-deps chromium`). No API key or external rendering service is used. The browser is launched with its OS sandbox enabled; figure scripts, external requests and downloads are blocked. A single browser is reused per structured parse, with a fresh offline context per figure. The limit is 100 browser-rendered panels per structured parsing attempt (`PM_CHROMIUM_SVG_MAX_PANELS`; 0 disables). Unrenderable panels retain placeholders. For a real Chromium smoke test, run `PM_TEST_CHROMIUM=1 uv run pytest tests/test_chromium_render.py -v`. The parser order is unchanged. Use the guarded reprocess command above to refresh an existing paper.
 >
 > The first PDF fallback may take longer while Docling downloads its models.
 
