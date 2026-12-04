@@ -4,6 +4,7 @@
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Paragraph } from '../../api/client'
 import { savePosition } from '../../lib/papers'
 import { reportVisibility } from '../../lib/progress'
 import { ensureSections, renderKey, useExpandParagraph, useRemoveBlock, type RenderOut, type RenderSection } from '../../lib/render'
@@ -301,9 +302,34 @@ function Blocks({
   onRemove?: (blockId: string) => void
 }) {
   const idx = useSourceIndex()
+  const joinedParagraphs = new Map<string, Paragraph>()
+  const detachedMarkers = new Set<string>()
+  const paragraphText = (p: Paragraph) => p.sentence_ids.map((id) => idx.sentences.get(id)?.text ?? '').join(' ').trim()
+  // Some imports store a list marker separately from its paragraph. Repair only
+  // adjacent original blocks in the same section; retain every sentence ID.
+  for (let i = 0; i < section.blocks.length - 1; i++) {
+    const markerBlock = section.blocks[i]
+    const bodyBlock = section.blocks[i + 1]
+    if (markerBlock.type !== 'original' || bodyBlock.type !== 'original') continue
+    const marker = markerBlock.paragraph_id ? idx.paragraphs.get(markerBlock.paragraph_id) : undefined
+    const body = bodyBlock.paragraph_id ? idx.paragraphs.get(bodyBlock.paragraph_id) : undefined
+    if (!marker || !body || marker.kind !== 'list_item' || marker.section_id !== body.section_id) continue
+    if (!/^[•●▪◦‣∙]$/u.test(paragraphText(marker))) continue
+    if (body.kind !== 'text' || !paragraphText(body)) continue
+    // An attached aside must stay beside its own paragraph.
+    if (section.blocks.some((block) => block.after_paragraph_id === marker.id)) continue
+    joinedParagraphs.set(bodyBlock.id, {
+      ...body,
+      kind: 'list_item',
+      sentence_ids: [...marker.sentence_ids, ...body.sentence_ids],
+    })
+    detachedMarkers.add(markerBlock.id)
+    i++
+  }
   return (
     <>
       {section.blocks.map((b, i) => {
+        if (detachedMarkers.has(b.id)) return null
         if (b.type === 'skip_note') return null
         if (b.type === 'heading') {
           if (skipHeading && i === 0) return null
@@ -311,7 +337,7 @@ function Blocks({
           return sec ? <SectionHeading key={b.id} section={sec} /> : null
         }
         if (b.type === 'original') {
-          const p = b.paragraph_id ? idx.paragraphs.get(b.paragraph_id) : undefined
+          const p = joinedParagraphs.get(b.id) ?? (b.paragraph_id ? idx.paragraphs.get(b.paragraph_id) : undefined)
           if (!p) return null
           const hasAside = section.blocks.some((x) => x.type === 'expansion' && x.after_paragraph_id === p.id)
           return (
