@@ -287,3 +287,29 @@ def test_non_image_object_is_not_fetched(tmp_path):
     doc = b.build()
     assert doc.figures[0].image is None
     assert "Figure unavailable" in doc.figures[0].table_markdown
+
+
+def test_inline_and_numbered_display_math(tmp_path):
+    from app.services.ingest.builder import split_sentences
+    from app.services.ingest.parse_arxiv import _text
+    from bs4 import BeautifulSoup
+
+    tex = r"\bar{H}_{s}^{(\ell)}\in\mathbb{R}^{d_{b}\times N_{s}}"
+    inline = '<math alttext="x_{i}"><mi>x</mi></math>'
+    equation = '<div class="ltx_equation"><math display="block" alttext="' + tex + '"></math><span class="ltx_tag_equation">(7)</span></div>'
+    html = HTML.replace("Figure 1 shows a result.", "Let " + inline + " be a variable. Figure 1 shows a result.").replace("<p>Results are clear.</p>", equation + "<p>Results are clear.</p>")
+    b = _builder(tmp_path)
+    image = io.BytesIO()
+    Image.new("RGB", (32, 20), "white").save(image, format="PNG")
+    parse_html_document(html, b, lambda _: image.getvalue())
+    doc = b.build()
+    assert any(r"\(x_{i}\)" in sentence.text for sentence in doc.sentences)
+    par = next(p for p in doc.paragraphs if p.kind == "equation")
+    assert par.figure_id is None
+    assert len(par.sentence_ids) == 1
+    assert next(s.text for s in doc.sentences if s.id == par.sentence_ids[0]) == r"\[" + tex + r"\tag{7}\]"
+    assert any(o.kind == "paragraph" and o.id == par.id for o in doc.order)
+    formula = r"Let \(x=1.2,\text{ e.g. } y=3\) be fixed. Next sentence."
+    assert split_sentences(formula) == [r"Let \(x=1.2,\text{ e.g. } y=3\) be fixed.", "Next sentence."]
+    node = BeautifulSoup('<math><semantics><mi>x</mi><annotation encoding="application/x-tex">x^2</annotation></semantics></math>', "html.parser").math
+    assert _text(node) == r"\(x^2\)"

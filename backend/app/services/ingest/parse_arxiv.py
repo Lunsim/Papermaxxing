@@ -174,7 +174,17 @@ def _combine(images):
     return out.getvalue()
 
 
-def _text(node):
+def _math_tex(node):
+    ann = node.find("annotation", attrs={"encoding": "application/x-tex"})
+    tex = (node.get("alttext") or (ann.get_text() if ann else "")).strip()
+    # Some sources already delimit the annotation.
+    for start, end in ((r"\(", r"\)"), (r"\[", r"\]"), ("$$", "$$"), ("$", "$")):
+        if tex.startswith(start) and tex.endswith(end) and len(tex) > len(start) + len(end):
+            return tex[len(start):-len(end)].strip()
+    return tex
+
+
+def _text(node, *, display_math=False):
     """Preserve word adjacency; avoid duplicated MathML annotations."""
     def visit(n):
         if isinstance(n, Comment):
@@ -184,14 +194,34 @@ def _text(node):
         if not isinstance(n, Tag):
             return ""
         if n.name == "math":
-            ann = n.find("annotation", attrs={"encoding": "application/x-tex"})
-            return n.get("alttext") or (ann.get_text() if ann else n.get_text(" ", strip=True))
+            tex = _math_tex(n)
+            if not tex:
+                # No TeX annotation: preserve readable MathML text rather than invent TeX.
+                return "".join(c.get_text(" ", strip=True) for c in n.children if isinstance(c, Tag) and c.name != "annotation") or n.get_text(" ", strip=True)
+            if display_math or n.get("display") == "block":
+                return r"\[" + tex + r"\]"
+            return r"\(" + tex + r"\)"
         if n.name in ("script", "style", "annotation", "img"):
             return n.get("alt", "") if n.name == "img" else ""
         if n.name == "br":
             return " "
         return "".join(visit(c) for c in n.children)
     return re.sub(r"\s+", " ", visit(node)).strip()
+
+
+def _equation_text(node):
+    """Keep a standalone equation intact, including its original number."""
+    maths = [node] if node.name == "math" else node.find_all("math")
+    text = _text(node, display_math=True)
+    if len(maths) == 1:
+        tex = _math_tex(maths[0])
+        # Match only a simple, existing equation label. Other equation groups
+        # retain all their original text and separately delimited math.
+        if tex:
+            match = re.fullmatch(r"\s*(?:\(([A-Za-z0-9.]+)\)\s*)?\\\[(.*?)\\\]\s*(?:\(([A-Za-z0-9.]+)\))?\s*([.,;]?)\s*", text, re.S)
+            if match and (match[1] or match[3]) and r"\tag" not in tex:
+                return r"\[" + tex + r"\tag{" + (match[1] or match[3]) + "}" + r"\]" + match[4]
+    return text
 
 
 def _table(node):
@@ -354,9 +384,9 @@ def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, chromium
             visual(node, kind)
             return
         if node.name == "math" or classes & {"ltx_equation", "ltx_equationgroup", "ltx_eqn_table"}:
-            text = _text(node)
+            text = _equation_text(node)
             if text:
-                builder.text(text)
+                builder.text(text, kind="equation")
             return
         if node.name == "table":
             visual(node, "table")

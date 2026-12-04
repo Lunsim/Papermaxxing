@@ -43,8 +43,28 @@ def clean_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+_MATH_SPAN = re.compile(r"\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]")
+
+
 def split_sentences(text: str) -> list[str]:
-    return [s.strip() for s in _segmenter.segment(text) if s.strip()]
+    # Sentence segmentation must never split punctuation within a formula.
+    # Use a collision-free temporary token; the original TeX is restored verbatim.
+    prefix = "PMMATHSPAN"
+    while prefix in text:
+        prefix += "X"
+    spans = []
+    def mask(match):
+        token = f"{prefix}{len(spans)}END"
+        spans.append((token, match.group(0)))
+        return token
+    masked = _MATH_SPAN.sub(mask, text)
+    sentences = []
+    for sentence in _segmenter.segment(masked):
+        for token, math in spans:
+            sentence = sentence.replace(token, math)
+        if sentence.strip():
+            sentences.append(sentence.strip())
+    return sentences
 
 
 class SourceBuilder:

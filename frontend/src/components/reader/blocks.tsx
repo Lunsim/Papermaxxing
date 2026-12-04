@@ -8,6 +8,7 @@ import type { Figure, Paragraph, Section } from '../../api/client'
 import { sectionLabel } from '../../lib/papers'
 import type { Block, GenSentence } from '../../lib/render'
 import { markTerms, type TermMarks } from './markTerms'
+import { MathText } from './MathText'
 import { useReaderOptional } from './ReaderContext'
 import { showReference, useSourceIndex } from './SourceIndex'
 
@@ -20,7 +21,7 @@ export function SectionHeading({ section }: { section: Section }) {
       data-section={section.id}
       className={`scroll-mt-6 font-bold ${section.level <= 1 ? 'mt-10 mb-3 text-lg' : 'mt-7 mb-2 text-base'}`}
     >
-      {sectionLabel(section)}
+      <MathText text={sectionLabel(section)} />
     </Tag>
   )
 }
@@ -49,6 +50,13 @@ export function ParagraphBlock({ paragraph, marks, onExpand, expanding }: { para
     'data-block': true,
     'data-section': paragraph.section_id,
     'data-anchor': paragraph.sentence_ids[0],
+  }
+  if (paragraph.kind === 'equation') {
+    return (
+      <div {...common} className="my-4 text-center leading-relaxed">
+        <SentenceSpans ids={paragraph.sentence_ids} />
+      </div>
+    )
   }
   if (paragraph.kind === 'footnote') {
     return (
@@ -115,7 +123,7 @@ export function FigureBlock({ figure, paperId }: { figure: Figure; paperId: numb
       )}
       {figure.caption && (
         <figcaption className="mx-auto mt-3 max-w-xl text-center text-xs leading-relaxed text-muted">
-          {figure.caption_sentence_ids.length ? <SentenceSpans ids={figure.caption_sentence_ids} /> : figure.caption}
+          {figure.caption_sentence_ids.length ? <SentenceSpans ids={figure.caption_sentence_ids} /> : <MathText text={figure.caption} />}
         </figcaption>
       )}
     </figure>
@@ -212,7 +220,7 @@ function ShowOriginal({ sentences }: { sentences: GenSentence[] }) {
           <span className="mb-1 block label">Original text · {idx.sentenceLabel(ids[0])}</span>
           {ids.map((id) => (
             <span key={id} className="mr-1">
-              {idx.sentences.get(id)?.text}
+              <MathText text={idx.sentences.get(id)?.text ?? ''} />
             </span>
           ))}
           <button type="button" className="mt-1 block text-[11px] text-muted underline" onClick={() => showReference(ids)}>
@@ -283,7 +291,7 @@ export function MarkdownTable({ md }: { md: string }) {
           <tr>
             {header.map((c, i) => (
               <th key={i} className="border-b-2 border-line px-2 py-1 text-left font-bold">
-                {c}
+                <MathText text={c} />
               </th>
             ))}
           </tr>
@@ -293,7 +301,7 @@ export function MarkdownTable({ md }: { md: string }) {
             <tr key={i} className="border-b border-line-soft">
               {r.map((c, j) => (
                 <td key={j} className="px-2 py-1 align-top">
-                  {c}
+                  <MathText text={c} />
                 </td>
               ))}
             </tr>
