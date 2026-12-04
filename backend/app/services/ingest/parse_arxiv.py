@@ -21,7 +21,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 import httpx
 import pymupdf as fitz
 from bs4 import BeautifulSoup, Comment, NavigableString, Tag
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from app.core.config import get_settings
 from app.services.ingest.builder import SourceBuilder
@@ -157,19 +157,28 @@ def _embedded_image(src):
     return base64.b64decode(re.sub(r"\s+", "", match[1]), validate=True)
 
 
-def _combine(images):
+def _combine(images, columns=1):
     if not images:
         raise ValueError("Figure has no supported assets")
-    width, height = max(i.width for i in images), sum(i.height for i in images)
+    columns = max(1, min(columns, len(images)))
+    def geometry():
+        rows = [images[i:i + columns] for i in range(0, len(images), columns)]
+        widths = [max(row[j].width for row in rows if j < len(row)) for j in range(columns)]
+        return rows, sum(widths), sum(max(im.height for im in row) for row in rows)
+    rows, width, height = geometry()
     if width * height > MAX_PIXELS:
         ratio = (MAX_PIXELS / (width * height)) ** 0.5
         images = [i.resize((max(1, int(i.width * ratio)), max(1, int(i.height * ratio))), Image.Resampling.LANCZOS) for i in images]
-        width, height = max(i.width for i in images), sum(i.height for i in images)
+        rows, width, height = geometry()
     canvas = Image.new("RGB", (width, height), "white")
+    widths = [max(row[j].width for row in rows if j < len(row)) for j in range(columns)]
     y = 0
-    for image in images:
-        canvas.paste(image, ((width - image.width) // 2, y))
-        y += image.height
+    for row in rows:
+        x = 0
+        for j, image in enumerate(row):
+            canvas.paste(image, (x + (widths[j] - image.width) // 2, y))
+            x += widths[j]
+        y += max(im.height for im in row)
     out = io.BytesIO()
     canvas.save(out, format="PNG")
     return out.getvalue()
@@ -265,6 +274,83 @@ def _table(node):
 _IMAGE_OBJECT_TYPES = {"image/svg+xml", "image/png", "image/jpeg", "image/gif", "image/webp"}
 
 
+def _figure_caption(node):
+    # A nested panel's '(a)' caption is not the enclosing figure's caption.
+    return next((cap for cap in node.select('figcaption, caption, .ltx_caption')
+                 if cap.find_parent(['figure', 'table']) is node), None)
+
+
+def _figure_columns(node, panels):
+    cells = [panel.find_parent(class_='ltx_flex_cell') for panel in panels]
+    for columns in (2, 3, 4):
+        if cells and all(cell is not None and f'ltx_flex_size_{columns}' in cell.get('class', [])
+                         and node in cell.parents for cell in cells):
+            return columns
+    return 1
+
+
+def _panel_caption(panel, figure):
+    owner = panel.find_parent('figure')
+    if owner is None or owner is figure:
+        return ''
+    caption = _figure_caption(owner)
+    return _text(caption) if caption else ''
+
+
+def _captioned_panel(image, caption):
+    """Keep the original subfigure label/description with its own pixels."""
+    if not caption:
+        return image
+    size = max(14, min(100, image.width // 20))
+    font = None
+    for name in ('arial.ttf', 'DejaVuSans.ttf'):
+        try:
+            font = ImageFont.truetype(name, size)
+            break
+        except OSError:
+            pass
+    font = font or ImageFont.load_default(size=size)
+    draw = ImageDraw.Draw(image)
+    lines, line = [], ''
+    # Measure actual glyphs so descriptive subcaptions wrap without clipping.
+    for word in caption.split():
+        candidate = (line + ' ' + word).strip()
+        if line and draw.textlength(candidate, font=font) > max(1, image.width - 16):
+            lines.append(line)
+            line = word
+        else:
+            line = candidate
+    if line:
+        lines.append(line)
+    step = int(size * 1.4)
+    result = Image.new('RGB', (image.width, image.height + step * len(lines) + 12), 'white')
+    result.paste(image, (0, 0))
+    draw = ImageDraw.Draw(result)
+    for i, line in enumerate(lines):
+        draw.text((image.width / 2, image.height + 6 + i * step), line, fill='black', font=font, anchor='mt')
+    return result
+
+
+def _compose_figure(images, node, panels):
+    columns = _figure_columns(node, panels)
+    if columns > 1:
+        # Asset pixel sizes do not encode their intended size on the page.
+        # Give all panels equal-width cells and one shared caption baseline.
+        width = max(image.width for image in images)
+        images = [image.resize((width, max(1, round(image.height * width / image.width))),
+                               Image.Resampling.LANCZOS) for image in images]
+        height = max(image.height for image in images)
+        aligned = []
+        for image in images:
+            cell = Image.new('RGB', (width, height), 'white')
+            cell.paste(image, (0, (height - image.height) // 2))
+            aligned.append(cell)
+        images = aligned
+    images = [_captioned_panel(image, _panel_caption(panels[i], node) if i < len(panels) else '')
+              for i, image in enumerate(images)]
+    return _combine(images, columns)
+
+
 def _image_object(node):
     # Only fetch explicitly image-typed objects, never HTML documents, plugins,
     # iframes or arbitrary embedded resources. The normal asset resolver still
@@ -288,7 +374,7 @@ def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, chromium
     body_paragraphs = 0
 
     def visual(node, kind):
-        cap = node.select_one("figcaption, caption, .ltx_caption")
+        cap = _figure_caption(node)
         caption = _text(cap) if cap else ""
         counts[kind] += 1
         if not _LABEL.match(caption):
@@ -348,7 +434,7 @@ def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, chromium
             log.warning("Panel limit exceeded for %s", caption[:100])
             images.append(_missing_panel())
         if images:
-            builder.visual("figure", None, None, caption=caption, asset_png=_combine(images))
+            builder.visual("figure", None, None, caption=caption, asset_png=_compose_figure(images, node, panels))
         else:
             # LaTeXML can represent figures as text boxes or layout tables rather
             # than external images. Keep the content and its original figure label.
@@ -379,6 +465,20 @@ def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, chromium
             for child in node.children:
                 walk(child)
             return
+        if "ltx_keywords" in classes:
+            # LaTeXML puts keyword text directly after the heading, without a
+            # paragraph wrapper. The generic walker ignores bare text nodes.
+            keywords = BeautifulSoup(str(node), "html.parser")
+            title = keywords.find(["h1", "h2", "h3", "h4", "h5", "h6"])
+            label = _text(title) if title else "Index Terms"
+            if title:
+                title.decompose()
+            builder.heading(label, level_hint=5)
+            text = _text(keywords)
+            if text:
+                builder.text(text)
+                body_paragraphs += 1
+            return
         if node.name in ("h1", "h2", "h3", "h4", "h5", "h6"):
             text = _text(node)
             if text and text.lower() != "abstract":
@@ -390,7 +490,7 @@ def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, chromium
                 walk(child)
             return
         if node.name == "figure" or classes & {"ltx_figure", "ltx_table"}:
-            cap = node.select_one("figcaption, caption, .ltx_caption")
+            cap = _figure_caption(node)
             caption = _text(cap) if cap else ""
             kind = "table" if "ltx_table" in classes or re.match(r"^(?:Table|Tab\.?)\s", caption, re.I) else "figure"
             visual(node, kind)

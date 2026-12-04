@@ -289,6 +289,85 @@ def test_non_image_object_is_not_fetched(tmp_path):
     assert "Figure unavailable" in doc.figures[0].table_markdown
 
 
+@pytest.mark.parametrize("content", [
+    "Human-Robot Interaction, AI-Enabled Robotics",
+    '<span>Human-Robot Interaction</span>, <span>AI-Enabled Robotics</span>',
+])
+def test_keywords_without_paragraph_wrapper(tmp_path, content):
+    html = HTML.replace('<section>', '<div class="ltx_keywords"><h6 class="ltx_title_keywords">Index Terms:</h6>' + content + '</div><section>', 1)
+    b = _builder(tmp_path)
+    try:
+        parse_html_document(html, b, lambda _: b"")
+        doc = b.build()
+        section = next(s for s in doc.sections if s.title == "Index Terms:")
+        paragraphs = [p for p in doc.paragraphs if p.id in section.paragraph_ids]
+        ids = {sid for p in paragraphs for sid in p.sentence_ids}
+        assert [s.text for s in doc.sentences if s.id in ids] == ["Human-Robot Interaction, AI-Enabled Robotics"]
+        assert all(any(o.kind == "paragraph" and o.id == p.id for o in doc.order) for p in paragraphs)
+    finally:
+        if not b.pdf.is_closed:
+            b.pdf.close()
+
+
+def test_nested_panels_keep_outer_caption_and_two_column_layout(tmp_path):
+    panels = ''.join('<div class="ltx_flex_cell ltx_flex_size_2"><figure class="ltx_figure_panel">'
+                     f'<img src="{i}.png"><figcaption>({chr(97+i)})</figcaption></figure></div>'
+                     for i in range(4))
+    figure = '<figure><div class="ltx_flex_figure">' + panels + '</div><figcaption>Figure 1: Complete caption.</figcaption></figure>'
+    html = HTML.replace('<figure><img src="result.png"><figcaption>Figure 1: Result.</figcaption></figure>', figure)
+    def asset(src):
+        data = io.BytesIO()
+        Image.new('RGB', (32, 20), ['red', 'green', 'blue', 'yellow'][int(src[0])]).save(data, format='PNG')
+        return data.getvalue()
+    b = _builder(tmp_path)
+    parse_html_document(html, b, asset)
+    doc = b.build()
+    fig = doc.figures[0]
+    assert fig.caption == 'Figure 1: Complete caption.'
+    with Image.open(tmp_path / 'figs' / fig.image) as image:
+        assert image.width == 64 and image.height > 40
+        assert image.getpixel((5, 5)) == (255, 0, 0)
+        assert image.getpixel((40, 5)) == (0, 128, 0)
+        assert image.getpixel((5, image.height // 2 + 5)) == (0, 0, 255)
+        assert image.getpixel((40, image.height // 2 + 5)) == (255, 255, 0)
+        # Both rows retain caption pixels in a white band below each panel.
+        assert image.crop((0, 20, 32, image.height // 2)).convert('L').getextrema()[0] < 100
+
+
+def test_four_panel_layout_preserves_descriptive_subcaptions():
+    from bs4 import BeautifulSoup
+    from app.services.ingest.parse_arxiv import _figure_columns, _panel_caption, _captioned_panel, _combine
+    node = BeautifulSoup('<figure><div class="ltx_flex_figure">' + ''.join(
+        '<div class="ltx_flex_cell ltx_flex_size_4"><figure>'
+        f'<img src="{i}.png"><figcaption>({chr(97+i)}) Original panel description</figcaption>'
+        '</figure></div>' for i in range(4)) + '</div><figcaption>Figure 3: Full caption</figcaption></figure>', 'html.parser').figure
+    panels = node.select('img')
+    assert _figure_columns(node, panels) == 4
+    images = []
+    for i, panel in enumerate(panels):
+        caption = _panel_caption(panel, node)
+        assert caption == f'({chr(97+i)}) Original panel description'
+        images.append(_captioned_panel(Image.new('RGB', (300, 150), 'red'), caption))
+    with Image.open(io.BytesIO(_combine(images, 4))) as image:
+        assert image.width == 1200
+        assert image.height == images[0].height
+
+
+def test_mixed_resolution_panels_have_equal_cells_and_caption_baselines():
+    from bs4 import BeautifulSoup
+    from app.services.ingest.parse_arxiv import _compose_figure
+    node = BeautifulSoup('<figure>' + ''.join(
+        '<div class="ltx_flex_cell ltx_flex_size_2"><figure><img>'
+        f'<figcaption>({label})</figcaption></figure></div>' for label in ('a', 'b')) + '</figure>', 'html.parser').figure
+    content = _compose_figure([Image.new('RGB', (400, 200), 'red'),
+                               Image.new('RGB', (200, 100), 'blue')], node, node.select('img'))
+    with Image.open(io.BytesIO(content)) as result:
+        assert result.width == 800
+        assert result.getpixel((399, 199)) == (255, 0, 0)
+        assert result.getpixel((799, 199)) == (0, 0, 255)
+        assert result.height > 200
+
+
 def test_inline_and_numbered_display_math(tmp_path):
     from app.services.ingest.builder import split_sentences
     from app.services.ingest.parse_arxiv import _text

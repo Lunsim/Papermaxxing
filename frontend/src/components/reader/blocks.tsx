@@ -121,7 +121,7 @@ export function FigureBlock({ figure, paperId }: { figure: Figure; paperId: numb
       )}
       {showImage && src ? (
         <div className="flex justify-center">
-          <img src={src} alt={figure.label ?? 'Figure'} loading="lazy" className="max-w-full bg-white p-2" style={{ width: Math.min((figure.width ?? 800) / 2, 640) }} />
+          <img src={src} alt={figure.label ?? 'Figure'} loading="lazy" className="max-w-full bg-white p-2 object-contain" style={{ width: Math.min((figure.width ?? 800) / 2, 640), maxHeight: 'min(75vh, 720px)' }} />
         </div>
       ) : (
         figure.table_markdown && <MarkdownTable md={figure.table_markdown} />
