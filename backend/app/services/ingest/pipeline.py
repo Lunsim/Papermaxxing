@@ -2,7 +2,7 @@
 
 1. metadata fast path (title, abstract, TLDR) — shown in the UI before parsing finishes
 2. download the PDF (links only)
-3. parse arXiv HTML → TeX → PDF layout (docling, falling back to pymupdf)
+3. parse arXiv HTML → LaTeXML → PDF layout (docling, falling back to pymupdf)
 4. if the upload had no identifiers, match the parsed title on Semantic Scholar
 5. TLDR fallback: ask the LLM if no TLDR came from Semantic Scholar (skipped if AI isn't configured)
 
@@ -273,6 +273,7 @@ def parse_paper(paper_id: int, pdf: Path, progress, *, arxiv_id: str | None = No
                 with fitz.open(pdf) as original:
                     original[0].get_pixmap(dpi=40).save(storage.thumb_path(paper_id))
                 storage.save_source(source)
+                log.info("Paper %s parsed with %s (%s figures/tables)", paper_id, source.parser, len(source.figures))
                 return source
             except Exception as exc:
                 log.warning("%s unavailable for %s; trying next parser: %s", name, arxiv_id, exc)

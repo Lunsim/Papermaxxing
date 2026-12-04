@@ -1,26 +1,33 @@
-"""Read arXiv HTML or convert original TeX with Pandoc, without compiling TeX.
+"""Read arXiv HTML or convert original TeX with isolated LaTeXML.
 
 Both use the same SourceBuilder adapter. PDF parsing remains the fallback.
 """
+import base64
 import gzip
 import io
+import logging
+import os
 import re
 import shutil
 import subprocess
 import tarfile
 import tempfile
 import time
+import uuid
+import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urljoin, urlsplit
 
 import httpx
 import pymupdf as fitz
 from bs4 import BeautifulSoup, Comment, NavigableString, Tag
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from app.services.ingest.builder import SourceBuilder
 from app.services.ingest.metadata import USER_AGENT
 
+log = logging.getLogger(__name__)
+LATEXML_IMAGE = "papermaxxing-latexml:local"
 MAX_DOWNLOAD = 60 * 1024 * 1024
 MAX_UNPACKED = 180 * 1024 * 1024
 MAX_FILES = 3000
@@ -71,18 +78,40 @@ def _image(data):
     if data.startswith(b"%PDF-"):
         with fitz.open(stream=data, filetype="pdf") as doc:
             return _pdf_image(doc)
-    if b"<svg" in data[:4096]:
-        # Reject SVGs with external resources, scripts, or DTDs.
-        soup = BeautifulSoup(data, "html.parser")
-        svg = soup.find("svg")
-        if not svg or b"<!DOCTYPE" in data.upper() or svg.find(["script", "foreignobject"]):
-            raise ValueError("Unsupported SVG")
-        for tag in svg.find_all(True):
-            for attr, val in tag.attrs.items():
-                if attr in ("href", "xlink:href") and not str(val).startswith(("#", "data:image/")):
-                    raise ValueError("External SVG reference")
-                if attr.startswith("on") or "url(" in str(val) and "url(#" not in str(val):
+    if b"<svg" in data[:4096].lower():
+        # Accept the ordinary SVG 1.0/1.1 public declaration without loading a DTD.
+        # Never resolve entities, external resources, scripts or arbitrary SVG CSS imports.
+        data = re.sub(
+            rb'<!DOCTYPE\s+svg\s+PUBLIC\s+["\x27]-//W3C//DTD SVG 1\.[01]//EN["\x27]\s+["\x27]https?://www\.w3\.org/Graphics/SVG/1\.[01]/DTD/svg1[01]\.dtd["\x27]\s*>',
+            b"", data, count=1, flags=re.I,
+        )
+        if b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper():
+            raise ValueError("Unsupported SVG declaration")
+        root = ET.fromstring(data)
+        local = lambda name: name.rsplit("}", 1)[-1].lower()
+        if local(root.tag) != "svg":
+            raise ValueError("Expected an SVG root")
+        def check_css(value):
+            if "\\" in value or "@" in value or re.search(r"(?:https?:|file:|javascript:)", value, re.I):
+                raise ValueError("Unsupported SVG CSS")
+            for target in re.findall(r"url\s*\((.*?)\)", value, re.I | re.S):
+                if not re.fullmatch(r"#[\w.:-]+", target.strip(" \t\r\n'\"")):
+                    raise ValueError("External SVG CSS reference")
+        for tag in root.iter():
+            name = local(tag.tag)
+            if name in ("script", "foreignobject", "iframe", "object", "embed", "link", "animate", "set", "animatetransform", "animatemotion"):
+                raise ValueError("Unsupported SVG element")
+            if name == "style":
+                check_css(tag.text or "")
+            for attr, value in tag.attrib.items():
+                key = local(attr)
+                if key.startswith("on") or key == "base":
                     raise ValueError("Unsupported SVG attribute")
+                if key in ("href", "src"):
+                    if not re.fullmatch(r"#[\w.:-]+", value) and not re.fullmatch(r"data:image/(?:png|jpeg|gif);base64,[A-Za-z0-9+/=\s]+", value):
+                        raise ValueError("External SVG reference")
+                elif key == "style" or "url" in value.lower():
+                    check_css(value)
         with fitz.open(stream=data, filetype="svg") as doc:
             with fitz.open(stream=doc.convert_to_pdf(), filetype="pdf") as pdf:
                 return _pdf_image(pdf)
@@ -93,6 +122,22 @@ def _image(data):
         rgb = Image.new("RGB", rgba.size, "white")
         rgb.paste(rgba, mask=rgba.getchannel("A"))
         return rgb
+
+
+def _missing_panel():
+    image = Image.new("RGB", (640, 100), "#f0f0f0")
+    draw = ImageDraw.Draw(image)
+    draw.text((18, 40), "Figure panel unavailable - see original PDF", fill="#333333")
+    return image
+
+
+def _embedded_image(src):
+    if not src.startswith("data:"):
+        return None
+    match = re.fullmatch(r"data:image/(?:png|jpeg|gif|svg\+xml);base64,([A-Za-z0-9+/=\s]+)", src)
+    if not match or len(src) > MAX_DOWNLOAD:
+        raise ValueError("Unsupported embedded image")
+    return base64.b64decode(re.sub(r"\s+", "", match[1]), validate=True)
 
 
 def _combine(images):
@@ -189,28 +234,62 @@ def parse_html_document(html, builder: SourceBuilder, resolve_asset):
             caption = f"{kind.title()} {counts[kind]}: {caption}".rstrip(": ")
         if kind == "table":
             table = node if node.name == "table" else node.find("table")
-            if table is None:
-                raise ValueError("Missing table structure")
-            builder.visual("table", None, None, caption=caption, table_markdown=_table(table))
+            try:
+                if table is None:
+                    raise ValueError("Missing table structure")
+                builder.visual("table", None, None, caption=caption, table_markdown=_table(table))
+            except Exception as exc:
+                log.warning("Could not extract %s: %s", caption[:100], exc)
+                builder.visual("table", None, None, caption=caption,
+                               table_markdown="| Table unavailable - see original PDF |\n| --- |")
             return
-        imgs = [im for im in node.find_all("img") if im.get("src") and not im.find_parent(["figcaption", "caption"])]
-        svgs = [svg for svg in node.find_all("svg") if not svg.find_parent(["figcaption", "caption"])]
-        if len(imgs) + len(svgs) > 20:
-            raise ValueError("Too many figure panels")
-        images = [_image(resolve_asset(im["src"])) for im in imgs]
-        images.extend(_image(str(svg).encode("utf-8")) for svg in svgs)
+
+        # Preserve document order and do not treat SVGs in math or captions as panels.
+        panels = [
+            panel for panel in node.find_all(["img", "svg"])
+            if not panel.find_parent(["figcaption", "caption", "math", "svg"])
+            and not (cap and cap in panel.parents)
+            and (panel.name == "svg" or panel.get("src"))
+        ]
+        images = []
+        # Bound memory per figure; keep partial results and clearly mark failed panels.
+        for panel in panels[:20]:
+            try:
+                if panel.name == "img":
+                    src = panel["src"]
+                    data = _embedded_image(src)
+                    image = _image(data if data is not None else resolve_asset(src))
+                else:
+                    if not panel.get("xmlns"):
+                        panel["xmlns"] = "http://www.w3.org/2000/svg"
+                    image = _image(str(panel).encode("utf-8"))
+                if image.width * image.height > 2_000_000:
+                    ratio = (2_000_000 / (image.width * image.height)) ** 0.5
+                    image.thumbnail((max(1, int(image.width * ratio)), max(1, int(image.height * ratio))), Image.Resampling.LANCZOS)
+                images.append(image)
+            except Exception as exc:
+                log.warning("Could not extract panel of %s: %s", caption[:100], exc)
+                images.append(_missing_panel())
+        if len(panels) > 20:
+            log.warning("Panel limit exceeded for %s", caption[:100])
+            images.append(_missing_panel())
         if images:
             builder.visual("figure", None, None, caption=caption, asset_png=_combine(images))
         else:
-            # Some authors use text boxes, rather than image files, as figures.
-            # Preserve the text as a structured block instead of dropping it.
+            # LaTeXML can represent figures as text boxes or layout tables rather
+            # than external images. Keep the content and its original figure label.
             if cap:
                 cap.extract()
+            table = node.find("table")
+            markdown = None
+            if table:
+                try:
+                    markdown = _table(table)
+                except Exception as exc:
+                    log.warning("Could not extract layout table in %s: %s", caption[:100], exc)
             text = _text(node)
-            if not text:
-                raise ValueError("Figure has no supported assets or text")
             builder.visual("figure", None, None, caption=caption,
-                           table_markdown="| Content |\n| --- |\n| " + text.replace("|", "¦") + " |")
+                           table_markdown=markdown or ("| Content |\n| --- |\n| " + text.replace("|", "¦") + " |" if text else "| Figure unavailable - see original PDF |\n| --- |"))
 
     def walk(node):
         nonlocal body_paragraphs
@@ -235,7 +314,9 @@ def parse_html_document(html, builder: SourceBuilder, resolve_asset):
                 walk(child)
             return
         if node.name == "figure" or classes & {"ltx_figure", "ltx_table"}:
-            kind = "table" if "ltx_table" in classes or (node.find("table") and not node.find("img")) else "figure"
+            cap = node.select_one("figcaption, caption, .ltx_caption")
+            caption = _text(cap) if cap else ""
+            kind = "table" if "ltx_table" in classes or re.match(r"^(?:Table|Tab\.?)\s", caption, re.I) else "figure"
             visual(node, kind)
             return
         if node.name == "math" or classes & {"ltx_equation", "ltx_equationgroup", "ltx_eqn_table"}:
@@ -339,35 +420,61 @@ def extract_source(data, root):
                 shutil.copyfileobj(source, dest)
 
 
-def _flatten_tex(path, root, stack=(), budget=None):
-    if budget is None:
-        budget = [MAX_DOWNLOAD]
-    if path in stack or len(stack) >= 20:
-        raise ValueError("Recursive TeX input")
-    budget[0] -= path.stat().st_size
-    if budget[0] < 0:
-        raise ValueError("Expanded TeX too large")
-    text = path.read_text(encoding="utf-8")
-    text = re.sub(r"(?<!\\)%[^\n]*", "", text)
-    def include(match):
-        name = match.group(1).strip()
-        if not Path(name).suffix:
-            name += ".tex"
-        target = _safe_path(root, name)
-        if not target.is_file():
-            target = _safe_path(root, str(path.parent.relative_to(root) / name))
-        return _flatten_tex(target, root, (*stack, path), budget)
-    return re.sub(r"\\(?:input|include)\s*\{([^{}]+)\}", include, text)
+def _convert_latexml(root: Path, main: Path, output: Path):
+    """Run LaTeXML against untrusted author sources in an isolated container.
+
+    No host credentials, network, Docker socket, or writable source mount are
+    exposed. The image is explicitly built by the developer, never auto-pulled.
+    """
+    docker = shutil.which("docker")
+    if not docker:
+        raise RuntimeError("LaTeXML requires Docker and the local papermaxxing-latexml image")
+    name = f"papermaxxing-latexml-{uuid.uuid4().hex}"
+    workdir = "/source/" + main.parent.relative_to(root).as_posix()
+    cmd = [
+        docker, "run", "--rm", "--pull=never", "--name", name,
+        "--network=none", "--read-only", "--cap-drop=ALL",
+        "--security-opt=no-new-privileges", "--pids-limit=128",
+        "--memory=2g", "--cpus=2", "--ulimit", "fsize=67108864:67108864",
+        "--tmpfs", "/tmp:rw,nosuid,nodev,size=256m",
+        "--user", f"{os.getuid()}:{os.getgid()}" if hasattr(os, "getuid") else "65534:65534",
+        "--mount", f"type=bind,src={root},dst=/source,readonly",
+        "--mount", f"type=bind,src={output},dst=/output",
+        "--workdir", workdir, "-e", "HOME=/tmp",
+        LATEXML_IMAGE, "latexmlc", "--format=html5", "--mathtex", "--timeout=120",
+        "--destination=/output/paper.html", "./" + main.name,
+    ]
+    try:
+        with tempfile.TemporaryFile() as errors:
+            result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=errors,
+                                    timeout=150, check=False)
+            errors.seek(max(0, errors.seek(0, os.SEEK_END) - 6000))
+            detail = errors.read().decode(errors="replace").strip()
+        if result.returncode:
+            raise RuntimeError(f"LaTeXML exit {result.returncode}: {detail}")
+        if detail:
+            log.debug("LaTeXML diagnostics: %s", detail)
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError("LaTeXML conversion exceeded 150 seconds") from exc
+    finally:
+        # A timed-out Docker CLI does not necessarily terminate its container.
+        try:
+            subprocess.run([docker, "rm", "-f", name], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=10, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            log.warning("Could not clean up LaTeXML container %s", name)
 
 
 def parse_arxiv_tex(arxiv_id: str, builder: SourceBuilder):
-    pandoc = shutil.which("pandoc")
-    if not pandoc:
-        raise RuntimeError("Pandoc 3.x is not installed")
+    if not shutil.which("docker"):
+        raise RuntimeError("Docker not installed; skipping isolated LaTeXML fallback")
     with httpx.Client(timeout=httpx.Timeout(30, connect=8), headers={"User-Agent": USER_AGENT}) as client:
         data, _ = _fetch(client, _url(arxiv_id, "src"))
     with tempfile.TemporaryDirectory(prefix="papermaxxing-tex-") as temp:
-        root = Path(temp)
+        root = Path(temp) / "source"
+        output = Path(temp) / "output"
+        root.mkdir()
+        output.mkdir()
         extract_source(data, root)
         mains = []
         for path in root.rglob("*.tex"):
@@ -377,26 +484,22 @@ def parse_arxiv_tex(arxiv_id: str, builder: SourceBuilder):
         if len(mains) != 1:
             raise ValueError("Could not identify a unique main TeX file")
         main = mains[0]
-        tex = _flatten_tex(main, root)
-        # Parse only: do not execute TeX, filters, or arbitrary author commands.
-        result = subprocess.run(
-            [pandoc, "--sandbox", "--from=latex", "--to=html5", "--standalone", "--mathml", "--number-sections"],
-            input=tex.encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            cwd=main.parent, timeout=60, check=True,
-        )
-        if len(result.stdout) > MAX_DOWNLOAD:
-            raise ValueError("Converted TeX too large")
+        _convert_latexml(root, main, output)
+        html = _safe_path(output, "paper.html")
+        if not html.is_file() or html.stat().st_size > MAX_DOWNLOAD:
+            raise ValueError("Missing or oversized LaTeXML HTML")
         def asset(src):
-            if urlsplit(src).scheme or urlsplit(src).netloc:
+            parts = urlsplit(src)
+            if parts.scheme or parts.netloc:
                 raise ValueError("External TeX asset")
-            path = _safe_path(root, str(main.parent.relative_to(root) / unquote(src)))
-            if not path.is_file():
-                for ext in (".pdf", ".png", ".jpg", ".jpeg", ".svg"):
-                    candidate = path.with_suffix(ext)
-                    if candidate.is_file():
-                        path = candidate
-                        break
-            if not path.is_file() or path.stat().st_size > MAX_DOWNLOAD:
-                raise ValueError("Missing or oversized TeX asset")
-            return path.read_bytes()
-        parse_html_document(result.stdout, builder, asset)
+            name = unquote(parts.path)
+            for directory in (output, main.parent, root):
+                path = _safe_path(directory, name)
+                candidates = [path]
+                if not path.suffix:
+                    candidates.extend(path.with_suffix(ext) for ext in (".pdf", ".png", ".jpg", ".jpeg", ".svg"))
+                for candidate in candidates:
+                    if candidate.is_file() and candidate.resolve().is_relative_to(directory.resolve()) and candidate.stat().st_size <= MAX_DOWNLOAD:
+                        return candidate.read_bytes()
+            raise ValueError("Missing or oversized TeX asset")
+        parse_html_document(html.read_bytes(), builder, asset)

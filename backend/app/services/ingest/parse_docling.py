@@ -166,3 +166,22 @@ def standalone_words(pages: list[str]) -> set[str]:
     """Lower-cased words that occur on their own (not as a line-broken fragment)."""
     joined = re.sub(r"[A-Za-z]+-\n[A-Za-z]+", " ", "\n".join(pages))
     return {w.lower() for w in re.findall(r"[A-Za-z]+", joined)}
+
+
+def docling_worker(paper_id: int, pdf: str, figs: str, thumb: str, queue) -> None:
+    """Spawn-safe entry point used by the parent process's timeout supervisor."""
+    builder = None
+    try:
+        builder = SourceBuilder(paper_id, Path(pdf), Path(figs), docling_version())
+        parse_with_docling(Path(pdf), builder, lambda p, m: queue.put(("progress", p, m)))
+        builder.save_thumbnail(Path(thumb))
+        source = builder.build()
+        queue.put(("done", source.model_dump_json()))
+    except ImportError as exc:
+        queue.put(("import_error", str(exc)))
+    except Exception as exc:
+        log.exception("Docling worker failed")
+        queue.put(("error", f"{type(exc).__name__}: {exc}"))
+    finally:
+        if builder is not None and not builder.pdf.is_closed:
+            builder.pdf.close()
