@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.models import QuizItem, Reading, ReadingPlan
 from app.services.context import TaskContext, TaskSpec, register, run_task
+from app.services.llm.client import LLMUnavailable
+from app.services.llm.providers.base import ProviderError
 
 QUESTIONS_PER_ROUND = 3
 
@@ -140,7 +142,12 @@ def next_questions(db: Session, ctx: TaskContext, reading: Reading, scope: str, 
     picked = (due + fresh)[:n]
     if len(picked) < n and generate and not only_notes:
         existing = "; ".join(" ".join(i.question.split()[:12]) for i in items[-15:])
-        out: _Qs = run_task("quiz_generate", ctx, {"n": n - len(picked), "scope": scope_text(db, reading, scope, ctx.source), "existing": existing})  # type: ignore[assignment]
+        try:
+            out: _Qs = run_task("quiz_generate", ctx, {"n": n - len(picked), "scope": scope_text(db, reading, scope, ctx.source), "existing": existing})  # type: ignore[assignment]
+        except (LLMUnavailable, ProviderError):
+            if picked:
+                return picked
+            raise
         known = {s.id for s in ctx.source.sentences}
         for gq in out.questions:
             if not (2 <= len(gq.options) <= 5 and 0 <= gq.answer_index < len(gq.options)):

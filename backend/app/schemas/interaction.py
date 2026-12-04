@@ -1,11 +1,26 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class _Out(BaseModel):
     model_config = ConfigDict(from_attributes=True, json_schema_serialization_defaults_required=True)
+
+
+class FigureRegion(BaseModel):
+    """Bounds as fractions of the original image, measured from the top left."""
+
+    left: float = Field(ge=0, le=1)
+    top: float = Field(ge=0, le=1)
+    right: float = Field(ge=0, le=1)
+    bottom: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def check_area(self):
+        if self.left >= self.right or self.top >= self.bottom:
+            raise ValueError("The region must have positive width and height.")
+        return self
 
 
 class Anchor(_Out):
@@ -17,7 +32,14 @@ class Anchor(_Out):
     section_id: str | None = None
     term: str | None = None
     note_id: int | None = None
-    figure_id: str | None = None  # whole figure / table (region crops are a later TODO, PLAN.md §12.6)
+    figure_id: str | None = None
+    figure_region: FigureRegion | None = None
+
+    @model_validator(mode="after")
+    def check_figure_region(self):
+        if self.figure_region is not None and (self.kind != "figure" or not self.figure_id):
+            raise ValueError("A selected region must belong to a figure.")
+        return self
 
 
 class Controls(_Out):

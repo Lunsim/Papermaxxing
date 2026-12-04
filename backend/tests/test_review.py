@@ -7,6 +7,7 @@ from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.models import QuizItem
 from app.services import review, storage
+from app.services.llm.providers.base import ProviderError
 
 from .test_papers import fake_ingest
 from .test_rendering import make_source
@@ -77,12 +78,6 @@ def test_questions_can_be_saved_and_unsaved(client, reading):
     qid = add_item(reading, "Save me")
     assert client.get(f"/api/readings/{reading}/quiz/saved").json() == []
 
-
-def test_answer_backfills_a_citation_for_an_older_question(client, reading):
-    qid = add_item(reading, "What does attention mix?", sources=())
-    answer = client.post(f"/api/quiz/{qid}/answer", json={"choice": 1}).json()
-    assert answer["sources"] == ["S0004"]
-
     saved = client.put(f"/api/quiz/{qid}/saved", json={"saved": True}).json()
     assert saved["saved"] is True
     assert [q["id"] for q in client.get(f"/api/readings/{reading}/quiz/saved").json()] == [qid]
@@ -90,6 +85,32 @@ def test_answer_backfills_a_citation_for_an_older_question(client, reading):
     unsaved = client.put(f"/api/quiz/{qid}/saved", json={"saved": False}).json()
     assert unsaved["saved"] is False
     assert client.get(f"/api/readings/{reading}/quiz/saved").json() == []
+
+
+def test_answer_backfills_a_citation_for_an_older_question(client, reading):
+    qid = add_item(reading, "What does attention mix?", sources=())
+    answer = client.post(f"/api/quiz/{qid}/answer", json={"choice": 1}).json()
+    assert answer["sources"] == ["S0004"]
+
+
+def test_concept_quiz_keeps_cached_questions_when_generation_fails(client, reading, monkeypatch):
+    monkeypatch.setattr(get_settings(), "llm_fake", True)
+
+    def reject_key(*args, **kwargs):
+        raise ProviderError("Incorrect API key provided")
+
+    monkeypatch.setattr(review, "run_task", reject_key)
+    add_item(reading, "Different concept", scope="concept:BLEU")
+    endpoint = f"/api/readings/{reading}/quiz/next"
+    body = {"scope": "concept:Attention"}
+    response = client.post(endpoint, json=body)
+    assert response.status_code == 503
+    assert "rejected the API key" in response.json()["detail"]
+
+    cached = add_item(reading, "How does attention work?", scope=body["scope"])
+    response = client.post(endpoint, json=body)
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [cached]
 
 
 def test_review_is_private(client, reading):

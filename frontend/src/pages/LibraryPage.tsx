@@ -49,6 +49,7 @@ export function LibraryPage() {
         }
       />
 
+      <p className="mb-3 hint">AI can be wrong. Check important details against the original paper.</p>
       {searching ? (
         <SearchResults q={query} onClear={() => setQ('')} />
       ) : (

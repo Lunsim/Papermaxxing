@@ -57,7 +57,7 @@ function DefinitionCard({ term, onClose }: { term: Term; onClose: () => void }) 
   const relevel = useDefinition(reader?.readingId ?? 0, term.term, reader ? level : null, term.short_def, reason)
   const addNote = useAddNote(reader?.readingId ?? 0)
   const text = relevel.data?.definition ?? term.short_def
-  const termAnchor = { kind: 'term' as const, term: term.term, quote: term.term, sentence_ids: term.first_sentence_id ? [term.first_sentence_id] : [], section_id: null, note_id: null, figure_id: null }
+  const termAnchor = { kind: 'term' as const, term: term.term, quote: term.term, sentence_ids: term.first_sentence_id ? [term.first_sentence_id] : [], section_id: null, note_id: null, figure_id: null, figure_region: null }
 
   const giveFeedback = (value: 'helpful' | 'not_helpful', why: string | null = null) => {
     setVote(value)

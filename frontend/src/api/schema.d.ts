@@ -1544,6 +1544,7 @@ export interface components {
             note_id?: number | null;
             /** Figure Id */
             figure_id?: string | null;
+            figure_region?: components["schemas"]["FigureRegion"] | null;
         };
         /**
          * Anchor
@@ -1571,6 +1572,7 @@ export interface components {
             note_id: number | null;
             /** Figure Id */
             figure_id: string | null;
+            figure_region: components["schemas"]["FigureRegion"] | null;
         };
         /** AnswerIn */
         AnswerIn: {
@@ -1859,6 +1861,20 @@ export interface components {
             referenced_by_sentence_ids: string[];
             /** Table Markdown */
             table_markdown: string | null;
+        };
+        /**
+         * FigureRegion
+         * @description Bounds as fractions of the original image, measured from the top left.
+         */
+        FigureRegion: {
+            /** Left */
+            left: number;
+            /** Top */
+            top: number;
+            /** Right */
+            right: number;
+            /** Bottom */
+            bottom: number;
         };
         /** GenSentence */
         GenSentence: {

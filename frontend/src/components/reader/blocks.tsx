@@ -5,10 +5,12 @@
  */
 import { useState } from 'react'
 import type { Figure, Paragraph, Section } from '../../api/client'
+import type { Anchor } from '../../lib/interactions'
 import { sectionLabel } from '../../lib/papers'
 import type { Block, GenSentence } from '../../lib/render'
 import { markTerms, type TermMarks } from './markTerms'
 import { MathText } from './MathText'
+import { FigureRegionDialog } from './FigureRegionDialog'
 import { useReaderOptional } from './ReaderContext'
 import { showReference, useSourceIndex } from './SourceIndex'
 
@@ -101,7 +103,7 @@ export function FigureBlock({ figure, paperId }: { figure: Figure; paperId: numb
 
   return (
     <figure id={figure.id} data-block data-section={figure.section_id} data-anchor={figure.caption_sentence_ids[0]} className="group/fig relative my-7 scroll-mt-6">
-      <FigureActions figure={figure} />
+      <FigureActions figure={figure} src={src} />
       {figure.kind === 'table' && figure.table_markdown && (
         <div className="mb-2 flex justify-end gap-2 text-xs">
           <button className={`link ${!showImage ? 'font-bold' : 'text-muted'}`} onClick={() => setShowImage(false)}>
@@ -130,36 +132,50 @@ export function FigureBlock({ figure, paperId }: { figure: Figure; paperId: numb
   )
 }
 
-/** Whole-figure actions (cropping a region is a later TODO, PLAN.md §12.6). */
-function FigureActions({ figure }: { figure: Figure }) {
+function FigureActions({ figure, src }: { figure: Figure; src: string | null }) {
   const reader = useReaderOptional()
+  const [selecting, setSelecting] = useState(false)
   if (!reader) return null
-  const anchor = {
-    kind: 'figure' as const,
+  const label = figure.label ?? (figure.kind === 'table' ? 'Table' : 'Figure')
+  const anchor: Anchor = {
+    kind: 'figure',
     figure_id: figure.id,
+    figure_region: null,
     sentence_ids: figure.caption_sentence_ids,
-    quote: figure.label ?? (figure.kind === 'table' ? 'Table' : 'Figure'),
+    quote: label,
     section_id: figure.section_id ?? null,
     term: null,
     note_id: null,
   }
   const btn = 'border-r border-line px-2.5 py-1 last:border-r-0 hover:bg-surface'
   return (
-    <div className="pop absolute right-0 top-0 z-10 flex text-xs opacity-0 transition-opacity focus-within:opacity-100 group-hover/fig:opacity-100">
-      {reader.aiOn && (
-        <>
-          <button type="button" className={btn} onClick={() => reader.openExplain(anchor)}>
-            Explain {figure.kind === 'table' ? 'table' : 'figure'}
-          </button>
-          <button type="button" className={btn} onClick={() => reader.openAsk(anchor)}>
-            Ask about it
-          </button>
-        </>
+    <>
+      <div className="pop absolute right-0 top-0 z-10 flex flex-wrap text-xs opacity-0 transition-opacity focus-within:opacity-100 group-hover/fig:opacity-100 [@media(hover:none)]:opacity-100">
+        {reader.aiOn && (
+          <>
+            <button type="button" className={btn} onClick={() => reader.openExplain(anchor)}>
+              Explain {figure.kind === 'table' ? 'table' : 'figure'}
+            </button>
+            <button type="button" className={btn} onClick={() => reader.openAsk(anchor)}>
+              Ask about it
+            </button>
+            {src && <button type="button" className={btn} onClick={() => setSelecting(true)}>Select region</button>}
+          </>
+        )}
+        <button type="button" className={btn} onClick={() => reader.openNote(anchor)}>Note</button>
+      </div>
+      {selecting && src && (
+        <FigureRegionDialog
+          label={label}
+          src={src}
+          onClose={() => setSelecting(false)}
+          onSelect={(figure_region) => {
+            setSelecting(false)
+            reader.openAsk({ ...anchor, figure_region, quote: `${label} · selected region` })
+          }}
+        />
       )}
-      <button type="button" className={btn} onClick={() => reader.openNote(anchor)}>
-        Note
-      </button>
-    </div>
+    </>
   )
 }
 

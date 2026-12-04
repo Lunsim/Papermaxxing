@@ -2,7 +2,7 @@
  * Right panel (Figma): AI help On/Off · Explain / Ask / Notes (PLAN.md §5.5).
  * Explain and Ask are saved conversations ("threads") so the reader can revisit and continue them.
  */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   NOTE_LABELS,
   NOTE_LABEL_TEXT,
@@ -26,6 +26,7 @@ import { toast } from '../../lib/toast'
 import type { useStreamingThread } from '../../lib/useStreamingThread'
 import { ChipSelect, Segmented } from '../ui/controls'
 import { Answer } from './Answer'
+import { FigureRegionOutline } from './FigureRegionDialog'
 import { useReader } from './ReaderContext'
 import { goToAnchor, showReference, useSourceIndex } from './SourceIndex'
 
@@ -241,13 +242,16 @@ function AnchorQuote({ anchor, label }: { anchor: Anchor; label: string }) {
         {label}
         {where && (
           <button className="ml-1 link" onClick={() => goToAnchor(anchor, reader.citationDetail)}>
-            {where} ↗
+            {where}{anchor.figure_region ? ' · selected region' : ''} ↗
           </button>
         )}
       </p>
       {fig?.image ? (
         <div className="my-1 border-l-2 border-line pl-3">
-          <img src={`/api/papers/${idx.source.paper_id}/figures/${fig.image}`} alt={fig.label ?? 'Figure'} className="max-h-48 max-w-full bg-white p-1" />
+          <div className="relative w-fit max-w-full">
+            <img src={`/api/papers/${idx.source.paper_id}/figures/${fig.image}`} alt={anchor.figure_region ? `${where} with the selected region outlined` : where} className="block max-h-48 max-w-full bg-white" />
+            {anchor.figure_region && <FigureRegionOutline region={anchor.figure_region} />}
+          </div>
         </div>
       ) : (
         <blockquote className="my-1 border-l-2 border-line pl-3 text-sm italic text-muted">
@@ -329,7 +333,12 @@ function AskTab({ ask, askAnchor, setAskAnchor, controls, setControls }: Props) 
   const { data: threads } = useThreads(reader.readingId)
   const { data: thread } = useThread(ask.threadId)
   const [q, setQ] = useState('')
+  const question = useRef<HTMLTextAreaElement>(null)
   const anchor = ask.threadId ? ((thread?.anchor ?? null) as Anchor | null) : askAnchor
+  const selectedRegion = !ask.threadId && askAnchor?.figure_region
+  useEffect(() => {
+    if (selectedRegion) question.current?.focus()
+  }, [selectedRegion])
 
   const submit = () => {
     const text = q.trim()
@@ -387,6 +396,7 @@ function AskTab({ ask, askAnchor, setAskAnchor, controls, setControls }: Props) 
       <div className="mt-3">
         <ControlsRow value={controls} onChange={setControls} compact />
         <textarea
+          ref={question}
           className="input h-20"
           placeholder="Type your question…"
           value={q}

@@ -43,6 +43,8 @@ class OpenAIProvider:
 
         try:
             resp = self.client.responses.create(**kwargs)
+        except (openai.AuthenticationError, openai.PermissionDeniedError) as e:
+            raise ProviderError("OpenAI rejected the configured API key.", authentication_failed=True) from e
         except (openai.RateLimitError, openai.APITimeoutError, openai.APIConnectionError, openai.InternalServerError) as e:
             raise ProviderError(str(e), retryable=True) from e
         except openai.APIError as e:
@@ -86,6 +88,8 @@ class OpenAIProvider:
                     elif ev.type == "response.web_search_call.searching":
                         yield ("status", "Searching the web…")
                 final = s.get_final_response()
+        except (openai.AuthenticationError, openai.PermissionDeniedError) as e:
+            raise ProviderError("OpenAI rejected the configured API key.", authentication_failed=True) from e
         except (openai.RateLimitError, openai.APITimeoutError, openai.APIConnectionError, openai.InternalServerError) as e:
             raise ProviderError(str(e), retryable=True) from e
         except openai.APIError as e:

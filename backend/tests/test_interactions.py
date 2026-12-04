@@ -1,11 +1,15 @@
+import base64
 import json
+from io import BytesIO
 
 import pytest
+from PIL import Image
 
 from app.api import papers as papers_api
 from app.core.config import get_settings
 from app.services import storage
 from app.services.interactions import clean_citations
+from app.services.llm import client as llm
 
 from .test_papers import fake_ingest
 from .test_rendering import make_source
@@ -93,6 +97,54 @@ def test_ask_threads_are_listed_for_continuity(client, reading, monkeypatch):
     assert all(t["message_count"] == 2 for t in threads)
     assert client.get(f"/api/readings/{reading}/threads", params={"q": "BLEU"}).json()[0]["title"] == "How is BLEU computed?"
     assert client.post(f"/api/readings/{reading}/ask", json={"question": "  "}).status_code == 400
+
+
+def test_figure_ask_crops_original_pixels_and_retains_region_on_followup(client, reading, monkeypatch):
+    monkeypatch.setattr(get_settings(), "llm_fake", True)
+    paper_id = client.get(f"/api/readings/{reading}").json()["paper"]["id"]
+    source = storage.load_source(paper_id)
+    source.figures[0].image = "fig-1.png"
+    storage.save_source(source)
+    original = Image.new("RGB", (80, 40), "red")
+    original.paste("blue", (20, 10, 70, 30))
+    original.save(storage.figures_dir(paper_id) / "fig-1.png")
+
+    captured = []
+    fake_stream = llm.PROVIDERS["fake"].stream
+
+    def capture(*args, user, **kwargs):
+        captured.append(user)
+        yield from fake_stream(*args, user=user, **kwargs)
+
+    monkeypatch.setattr(llm.PROVIDERS["fake"], "stream", capture)
+    region = {"left": 0.25, "top": 0.25, "right": 0.875, "bottom": 0.75}
+    anchor = {"kind": "figure", "figure_id": "fig-1", "figure_region": region}
+    result = client.post(f"/api/readings/{reading}/ask", json={"question": "Which part is this?", "anchor": anchor})
+    events = parse_sse(result.text)
+    assert events[-1][0] == "done"
+    thread_id = events[0][1]["thread_id"]
+    assert client.get(f"/api/threads/{thread_id}").json()["anchor"]["figure_region"] == region
+    reply = client.post(f"/api/threads/{thread_id}/messages", json={"content": "What does it show?"})
+    assert parse_sse(reply.text)[-1][0] == "done"
+
+    assert len(captured) == 2
+    for prompt in captured:
+        images = [p for p in prompt if p["type"] == "input_image"]
+        assert len(images) == 2
+        for image, expected in zip(images, (original, original.crop((20, 10, 70, 30))), strict=True):
+            data = base64.b64decode(image["image_url"].split(",", 1)[1])
+            with Image.open(BytesIO(data)) as decoded:
+                assert decoded.size == expected.size
+                assert decoded.tobytes() == expected.tobytes()
+
+    bad_anchor = {**anchor, "figure_region": {**region, "right": 0.1}}
+    bad = client.post(f"/api/readings/{reading}/ask", json={"question": "Which part?", "anchor": bad_anchor})
+    assert bad.status_code == 422
+
+    missing = {**anchor, "figure_id": "missing"}
+    reply = client.post(f"/api/readings/{reading}/ask", json={"question": "Which part?", "anchor": missing})
+    assert parse_sse(reply.text)[-1][1]["detail"].startswith("The figure image is unavailable.")
+    assert len(captured) == 2
 
 
 def test_ai_unavailable_is_a_clear_error(client, reading):

@@ -9,13 +9,17 @@ All prompts are built from the same layers as rendering (context.py): the PAPER 
 Answers cite paper sentences as [S0412]; unknown ids are removed before saving.
 """
 
+import base64
 import json
 import logging
 import random
 import re
+from io import BytesIO
+from math import ceil, floor
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
+from PIL import Image
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -43,6 +47,10 @@ DEPTH_TEXT = {
 }
 _CITE = re.compile(r"\[(S\d{4}(?:\s*(?:,|–|-|to)\s*S\d{4})*)\]")
 _SID = re.compile(r"S\d{4}")
+
+
+class FigureRegionUnavailable(Exception):
+    """The stored figure could not be cropped for this conversation."""
 
 
 # ---------------------------------------------------------------- context helpers
@@ -92,7 +100,12 @@ def local_context(source: SourceDoc, anchor: Anchor | None) -> str:
         fig = next((f for f in source.figures if f.id == anchor.figure_id), None)
         if fig:
             mentions = [s for s in sents if s.id in set(fig.referenced_by_sentence_ids)][:4]
-            lines.append(f"THE READER IS ASKING ABOUT {fig.label or fig.kind.upper()} ({fig.id}). The image is attached.")
+            label = f"{fig.label or fig.kind.upper()} ({fig.id})"
+            if anchor.figure_region is not None:
+                lines.append(f"THE READER SELECTED A REGION OF {label}. Focus on the selected crop. "
+                             "Use the full figure and caption for context.")
+            else:
+                lines.append(f"THE READER IS ASKING ABOUT {label}. The image is attached.")
             if fig.caption:
                 lines.append(f"CAPTION: {' '.join(f'[{x}] ' + sents[pos[x]].text for x in fig.caption_sentence_ids) or fig.caption}")
             if fig.table_markdown:
@@ -176,24 +189,44 @@ def build_prompt(ctx: TaskContext, db: Session, thread: Thread, messages: list[M
     task_lines.append(ANSWER_RULES.format(web=WEB_RULE if ctl["external"] else NO_WEB_RULE))
     parts.append("\n\n".join(task_lines))
     content = [{"type": "input_text", "text": p} for p in parts]
-    if image := figure_image(ctx, anchor):
-        content.insert(len(content) - 1, image)  # before the TASK block; the paper/reader prefix stays cacheable
+    # Keep the paper/reader prefix cacheable by putting images before the TASK block.
+    content[-1:-1] = figure_images(ctx, anchor)
     return content
 
 
-def figure_image(ctx: TaskContext, anchor: Anchor | None) -> dict | None:
-    """The whole figure as an image input (vision), for figure anchors."""
-    import base64
+def _image_part(image: bytes, detail: str = "high") -> dict:
+    return {"type": "input_image", "image_url": "data:image/png;base64," + base64.b64encode(image).decode(),
+            "detail": detail}
 
+
+def figure_images(ctx: TaskContext, anchor: Anchor | None) -> list[dict]:
+    """Attach the original figure and, when requested, its selected region at source resolution."""
     if not anchor or anchor.kind != "figure" or not anchor.figure_id:
-        return None
+        return []
     fig = next((f for f in ctx.source.figures if f.id == anchor.figure_id), None)
-    if not fig or not fig.image:
-        return None
-    path = storage.figures_dir(ctx.paper.id) / fig.image
-    if not path.exists():
-        return None
-    return {"type": "input_image", "image_url": "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode(), "detail": "high"}
+    path = storage.figures_dir(ctx.paper.id) / fig.image if fig and fig.image else None
+    region = anchor.figure_region
+    if path is None or not path.is_file():
+        if region is not None:
+            raise FigureRegionUnavailable("The figure image is unavailable. Try asking about the caption instead.")
+        return []
+    if region is None:
+        return [_image_part(path.read_bytes())]
+    try:
+        original = path.read_bytes()
+        with Image.open(BytesIO(original)) as image, BytesIO() as crop:
+            width, height = image.size
+            image.crop((floor(region.left * width), floor(region.top * height),
+                        ceil(region.right * width), ceil(region.bottom * height))).save(crop, format="PNG")
+            selected = crop.getvalue()
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
+        raise FigureRegionUnavailable("The selected region could not be cropped from this figure.") from error
+    return [
+        {"type": "input_text", "text": "Full figure for context:"},
+        _image_part(original, detail="low"),
+        {"type": "input_text", "text": "Selected region to answer about:"},
+        _image_part(selected),
+    ]
 
 
 def clean_citations(text: str, known: set[str]) -> tuple[str, list[str]]:
@@ -224,7 +257,6 @@ def stream_reply(thread_id: int, ctl: dict, kind: str, user_id: int) -> Iterator
         reading = db.get(Reading, thread.reading_id)
         ctx = load_ctx(db, reading, user_id)
         messages = list(db.scalars(select(Message).where(Message.thread_id == thread_id).order_by(Message.id)))
-        prompt = build_prompt(ctx, db, thread, messages, ctl, kind)
         reply = Message(thread_id=thread_id, role="assistant", content="", status="streaming", controls=ctl)
         db.add(reply)
         db.commit()
@@ -234,6 +266,8 @@ def stream_reply(thread_id: int, ctl: dict, kind: str, user_id: int) -> Iterator
 
     text, web, status, err = "", [], "aborted", None
     try:
+        with SessionLocal() as db:
+            prompt = build_prompt(ctx, db, thread, messages, ctl, kind)
         for ev, payload in llm.stream(
             "explain" if kind == "explain" else "ask", system=SYSTEM, user=prompt,
             tools=[{"type": "web_search"}] if ctl["external"] else None,
@@ -251,6 +285,8 @@ def stream_reply(thread_id: int, ctl: dict, kind: str, user_id: int) -> Iterator
         status = "done"
     except llm.LLMUnavailable as e:
         status, err = "error", f"AI unavailable: {e}"
+    except FigureRegionUnavailable as e:
+        status, err = "error", str(e)
     except ProviderError as e:
         log.warning("stream_reply provider error: %s", e)
         status, err = "error", e.user_message

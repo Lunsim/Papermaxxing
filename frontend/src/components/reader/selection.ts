@@ -5,7 +5,7 @@ export function anchorFromSentence(el: HTMLElement): Anchor | null {
   const ids = el.dataset.sid ? [el.dataset.sid] : (el.dataset.srcs ?? '').split(' ').filter(Boolean)
   const quote = (el.dataset.sentenceText ?? '').replace(/\s+/g, ' ').trim()
   if (!ids.length || !quote) return null
-  return { kind: 'sentences', sentence_ids: [...new Set(ids)], quote: quote.slice(0, 1000), section_id: null, term: null, note_id: null, figure_id: null }
+  return { kind: 'sentences', sentence_ids: [...new Set(ids)], quote: quote.slice(0, 1000), section_id: null, term: null, note_id: null, figure_id: null, figure_region: null }
 }
 
 /** Turn the current DOM selection inside `root` into an Anchor (source sentence ids + quote). */
@@ -23,5 +23,5 @@ export function anchorFromSelection(root: HTMLElement): Anchor | null {
     for (const s of srcs) if (!ids.includes(s)) ids.push(s)
   })
   if (ids.length === 0) return null
-  return { kind: 'sentences', sentence_ids: ids, quote: quote.slice(0, 1000), section_id: null, term: null, note_id: null, figure_id: null }
+  return { kind: 'sentences', sentence_ids: ids, quote: quote.slice(0, 1000), section_id: null, term: null, note_id: null, figure_id: null, figure_region: null }
 }

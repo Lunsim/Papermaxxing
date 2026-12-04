@@ -78,7 +78,8 @@ Everything is optional except `GEMINI_API_KEY` if you want the default Gemini AI
 | Setting | Default | What it does |
 |---|---|---|
 | `GEMINI_API_KEY` | — | Enables all AI features with the default Gemini 3.5 Flash-Lite model. Without it the app still works: plans fall back to rules, and AI buttons explain why they're unavailable. |
-| `OPENAI_API_KEY` | — | Optional; required only if you change a model alias or task to an `openai/<model>` reference. |
+| `OPENAI_API_KEY` | — | Used when a model alias or task selects an `openai/<model>` reference. |
+| `DEEPSEEK_API_KEY` | — | Enables DeepSeek Flash as the backup for OpenAI tasks when the OpenAI key is missing or rejected, or the provider returns a transient error. |
 | `S2_API_KEY` | — | Free [Semantic Scholar](https://www.semanticscholar.org/product/api) key. Makes TLDR / metadata lookups reliable (the keyless pool is often rate-limited). |
 | `PM_SESSION_SECRET` | `dev-only-change-me` | Signs the login cookie. **Change it** for any shared deployment. |
 | `PM_SESSION_MAX_AGE_DAYS` | `30` | How long a login lasts. |
@@ -110,6 +111,7 @@ tasks:
 ```
 
 - Change an alias to move every task that uses it; change a task line to move just that task.
+- For OpenAI with DeepSeek fallback, point the desired aliases or tasks at `openai/<model>` and set `DEEPSEEK_API_KEY` in `backend/.env`. An available DeepSeek key also lets those tasks run when `OPENAI_API_KEY` is unset.
 - `reasoning_effort` (default `low`) and `max_tokens` can be set per task.
 - You can also switch a task's model live on **/dev/models** (user menu → Developer: models), compare models side by side, and see calls / tokens per task.
 
