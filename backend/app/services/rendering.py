@@ -270,7 +270,7 @@ def original_blocks(group: Group, source: SourceDoc, ids: _Ids) -> list[Block]:
         if item.kind == "section":
             blocks.append(Block(id=ids(), type="heading", section_id=item.id))
         elif item.kind == "paragraph":
-            if pars[item.id].kind in ("caption", "equation"):
+            if pars[item.id].kind == "caption" or (pars[item.id].kind == "equation" and pars[item.id].figure_id):
                 continue
             blocks.append(Block(id=ids(), type="original", paragraph_id=item.id))
         else:
