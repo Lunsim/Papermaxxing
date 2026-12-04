@@ -25,6 +25,7 @@ from PIL import Image, ImageDraw
 
 from app.core.config import get_settings
 from app.services.ingest.builder import SourceBuilder
+from app.services.ingest.pdf_tables import TABLE_UNAVAILABLE, locate_table
 from app.services.ingest.render_svg import ChromiumRenderer
 from app.services.ingest.metadata import USER_AGENT
 
@@ -300,8 +301,19 @@ def parse_html_document(html, builder: SourceBuilder, resolve_asset, *, chromium
                 builder.visual("table", None, None, caption=caption, table_markdown=_table(table))
             except Exception as exc:
                 log.warning("Could not extract %s: %s", caption[:100], exc)
-                builder.visual("table", None, None, caption=caption,
-                               table_markdown="| Table unavailable - see original PDF |\n| --- |")
+                try:
+                    location = locate_table(builder.pdf, caption)
+                except Exception:
+                    log.warning("PDF table fallback failed for %s", caption[:100], exc_info=True)
+                    location = None
+                if location:
+                    page, rect = location
+                    builder.visual("table", page, rect, caption=caption, table_markdown=TABLE_UNAVAILABLE)
+                    # Only remove the placeholder if the PDF crop succeeded.
+                    if builder.doc.figures[-1].image:
+                        builder.doc.figures[-1].table_markdown = None
+                else:
+                    builder.visual("table", None, None, caption=caption, table_markdown=TABLE_UNAVAILABLE)
             return
 
         # Preserve document order. Do not double-count fallback images inside

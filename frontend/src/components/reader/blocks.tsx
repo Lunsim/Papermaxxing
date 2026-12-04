@@ -45,6 +45,9 @@ export function SentenceSpans({ ids, marks }: { ids: string[]; marks?: TermMarks
 }
 
 export function ParagraphBlock({ paragraph, marks, onExpand, expanding }: { paragraph: Paragraph; marks?: TermMarks; onExpand?: () => void; expanding?: boolean }) {
+  const idx = useSourceIndex()
+  const firstText = paragraph.sentence_ids.map((id) => idx.sentences.get(id)?.text ?? '').find((text) => text.trim()) ?? ''
+  const hasBullet = /^\s*[•●▪◦‣∙]/u.test(firstText)
   const common = {
     'data-pid': paragraph.id,
     'data-block': true,
@@ -80,7 +83,7 @@ export function ParagraphBlock({ paragraph, marks, onExpand, expanding }: { para
         </button>
       )}
       <p className={`leading-[1.75] ${paragraph.kind === 'list_item' ? 'pl-5 -indent-3' : ''}`}>
-        {paragraph.kind === 'list_item' && <span aria-hidden>•&nbsp;&nbsp;</span>}
+        {paragraph.kind === 'list_item' && !hasBullet && <span aria-hidden>•&nbsp;&nbsp;</span>}
         <SentenceSpans ids={paragraph.sentence_ids} marks={marks} />
       </p>
     </div>
