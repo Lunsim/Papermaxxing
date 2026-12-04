@@ -87,9 +87,11 @@ def resolve(task: str, override: str | None = None, cfg: dict | None = None, _de
     provider, model, alias = _expand(ref, aliases)
 
     fallback = None
-    fb = task_cfg.get("fallback")
+    fb = (cfg.get("providers", {}).get(provider) or {}).get("fallback") or task_cfg.get("fallback")
     if fb and _depth == 0 and fb != ref and not get_settings().llm_fake:
-        fallback = resolve(task, override=fb, cfg=cfg, _depth=1)
+        candidate = resolve(task, override=fb, cfg=cfg, _depth=1)
+        if (candidate.provider, candidate.model) != (provider, model):
+            fallback = candidate
 
     return ResolvedModel(
         task=task,

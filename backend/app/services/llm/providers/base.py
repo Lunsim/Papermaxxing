@@ -20,14 +20,17 @@ class LLMResult:
 
 
 class ProviderError(Exception):
-    def __init__(self, message: str, retryable: bool = False):
+    def __init__(self, message: str, retryable: bool = False, *, authentication_failed: bool = False):
         super().__init__(message)
         self.retryable = retryable
+        self.authentication_failed = authentication_failed
 
     @property
     def user_message(self) -> str:
         """Plain-language version for readers (raw provider text stays in logs / llm_calls)."""
         text = str(self).lower()
+        if self.authentication_failed or "incorrect api key" in text or "invalid_api_key" in text or "api key not valid" in text:
+            return "The AI provider rejected the API key. Update the key to generate new questions or answers."
         if "credit" in text or "quota" in text or "billing" in text:
             return "The AI service is out of credits right now. Please ask the team to add credits, then try again."
         if "rate limit" in text or "429" in text:

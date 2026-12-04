@@ -1,7 +1,7 @@
 """llm.generate(): the single entry point for every LLM call (PLAN.md §6.2).
 
-It resolves the task's model from config, calls the provider, retries once on the
-fallback model for transient errors, and ALWAYS records usage + cost in llm_calls.
+It resolves the task's model from config, tries an available fallback for authentication
+or transient failures, and records usage and cost in llm_calls.
 The full TaskSpec / ContextBuilder pipeline (run_task) is layered on top in M3.
 """
 
@@ -12,14 +12,20 @@ from dataclasses import dataclass
 from app.core.db import SessionLocal
 from app.models import LlmCall
 from app.services.llm import config as cfg
-from app.services.llm.providers.base import LLMResult, ProviderError
+from app.services.llm.providers.base import LLMProvider, LLMResult, ProviderError
+from app.services.llm.providers.deepseek_provider import DeepSeekProvider
 from app.services.llm.providers.fake import FakeProvider
 from app.services.llm.providers.gemini_provider import GeminiProvider
 from app.services.llm.providers.openai_provider import OpenAIProvider
 
 log = logging.getLogger(__name__)
 
-PROVIDERS = {"gemini": GeminiProvider(), "openai": OpenAIProvider(), "fake": FakeProvider()}
+PROVIDERS = {
+    "gemini": GeminiProvider(),
+    "openai": OpenAIProvider(),
+    "deepseek": DeepSeekProvider(),
+    "fake": FakeProvider(),
+}
 
 
 class LLMUnavailable(Exception):
@@ -37,16 +43,28 @@ class CallContext:
     experiment_group: str | None = None
 
 
-def status(task: str = "explain") -> dict:
-    """For the UI/dev page: is AI usable for this task, and if not, why."""
-    m = cfg.resolve(task)
+def _unavailable_reason(m: cfg.ResolvedModel) -> str | None:
     provider = PROVIDERS.get(m.provider)
     if provider is None:
-        return {"enabled": False, "reason": f"Provider '{m.provider}' is not implemented."}
+        return f"Provider '{m.provider}' is not implemented."
     if not m.configured:
-        return {"enabled": False, "reason": "Model IDs not set in backend/config/models.yaml."}
+        return "Model IDs not set in backend/config/models.yaml."
     if not provider.available():
-        return {"enabled": False, "reason": "API key missing in backend/.env."}
+        return "API key missing in backend/.env."
+    return None
+
+
+def _attempts(primary: cfg.ResolvedModel) -> list[tuple[cfg.ResolvedModel, LLMProvider]]:
+    return [(m, PROVIDERS[m.provider]) for m in (primary, primary.fallback) if m and _unavailable_reason(m) is None]
+
+
+def status(task: str = "explain") -> dict:
+    """For the UI/dev page: is any configured provider available for this task?"""
+    primary = cfg.resolve(task)
+    attempts = _attempts(primary)
+    if not attempts:
+        return {"enabled": False, "reason": _unavailable_reason(primary)}
+    m, _ = attempts[0]
     return {"enabled": True, "provider": m.provider, "model": m.model}
 
 
@@ -63,15 +81,11 @@ def generate(
 ) -> LLMResult:
     ctx = ctx or CallContext()
     primary = cfg.resolve(task, override=model_override)
-    attempts = [primary] + ([primary.fallback] if primary.fallback else [])
-    last_error: Exception | None = None
+    attempts = _attempts(primary)
+    if not attempts:
+        raise LLMUnavailable(_unavailable_reason(primary))
 
-    for i, m in enumerate(attempts):
-        provider = PROVIDERS.get(m.provider)
-        if provider is None or not m.configured or not provider.available():
-            if i == 0:
-                raise LLMUnavailable(status(task).get("reason", "AI not configured"))
-            break
+    for i, (m, provider) in enumerate(attempts):
         start = time.perf_counter()
         try:
             result = provider.generate(
@@ -80,17 +94,17 @@ def generate(
                 reasoning_effort=m.reasoning_effort,
             )
         except ProviderError as e:
-            last_error = e
-            _record(m, ctx, start, status="retried" if (e.retryable and i + 1 < len(attempts)) else "error",
-                    error=str(e)[:2000], was_fallback=i > 0, images=images)
-            if e.retryable and i + 1 < len(attempts):
-                log.warning("LLM %s failed on %s, retrying on fallback: %s", task, m.model, e)
+            can_fallback = i + 1 < len(attempts) and (e.retryable or e.authentication_failed)
+            _record(m, ctx, start, status="retried" if can_fallback else "error",
+                    error=str(e)[:2000], result=getattr(e, "result", None), was_fallback=m is not primary, images=images)
+            if can_fallback:
+                log.info("Using fallback for %s after a failure on %s", task, m.provider)
                 continue
             raise
-        _record(m, ctx, start, status="ok", result=result, was_fallback=i > 0, images=images)
+        _record(m, ctx, start, status="ok", result=result, was_fallback=m is not primary, images=images)
         return result
 
-    raise last_error or LLMUnavailable("No usable model")
+    raise LLMUnavailable("No usable model")
 
 
 def stream(
@@ -106,32 +120,40 @@ def stream(
     """Streaming text generation. Yields ("delta", str) / ("status", str) and finally ("done", LLMResult).
     Usage is recorded when the stream ends — also when the client disconnects (status "aborted")."""
     ctx = ctx or CallContext()
-    m = cfg.resolve(task, override=model_override)
-    provider = PROVIDERS.get(m.provider)
-    if provider is None or not m.configured or not provider.available():
-        raise LLMUnavailable(status(task).get("reason", "AI not configured"))
-    if tools and "web_search" not in provider.capabilities:
-        tools = None
-    start = time.perf_counter()
-    first: float | None = None
-    result: LLMResult | None = None
-    state = "aborted"
-    try:
-        for kind, payload in provider.stream(m.model, system=system, user=user, max_tokens=m.max_tokens, temperature=m.temperature,
-                                             reasoning_effort=m.reasoning_effort, tools=tools):
-            if kind == "delta" and first is None:
-                first = time.perf_counter()
-            if kind == "done":
-                result = payload
-                state = "ok"
-            yield kind, payload
-    except ProviderError as e:
-        state = "error"
-        _record(m, ctx, start, status="error", error=str(e)[:2000], images=images)
-        raise
-    finally:
-        if state != "error":
-            _record(m, ctx, start, status=state, result=result, ttft=(first - start) if first else None, images=images)
+    primary = cfg.resolve(task, override=model_override)
+    attempts = _attempts(primary)
+    if not attempts:
+        raise LLMUnavailable(_unavailable_reason(primary))
+    for i, (m, provider) in enumerate(attempts):
+        start = time.perf_counter()
+        first: float | None = None
+        result: LLMResult | None = None
+        error = None
+        state = "aborted"
+        try:
+            for kind, payload in provider.stream(
+                m.model, system=system, user=user, max_tokens=m.max_tokens, temperature=m.temperature,
+                reasoning_effort=m.reasoning_effort, tools=tools if "web_search" in provider.capabilities else None,
+            ):
+                if kind == "delta" and first is None:
+                    first = time.perf_counter()
+                if kind == "done":
+                    result = payload
+                    state = "ok"
+                yield kind, payload
+        except ProviderError as e:
+            error = str(e)[:2000]
+            result = getattr(e, "result", None)
+            can_fallback = first is None and state != "ok" and i + 1 < len(attempts) and (e.retryable or e.authentication_failed)
+            state = "retried" if can_fallback else "error"
+            if not can_fallback:
+                raise
+            log.info("Using fallback for %s after a failure on %s", task, m.provider)
+        finally:
+            _record(m, ctx, start, status=state, result=result, error=error, was_fallback=m is not primary,
+                    ttft=(first - start) if first else None, images=images)
+        if state != "retried":
+            return
 
 
 def _record(m: cfg.ResolvedModel, ctx: CallContext, start: float, *, status: str, result: LLMResult | None = None,

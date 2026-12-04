@@ -822,7 +822,7 @@ Dev (dev flag only)
 | M2 | Preferences + Add paper | Collapsible prefs with explanations, topic taxonomy picker, prefs versioning, static preview grid; Add page with TLDR/abstract, defaults prefill, custom goal, plan + goal-fit, editable plan, Ask Me, abstract preview |
 | M3 | Adapted rendering | `run_task` core, ContextBuilder v1, block generation for all 3 presentations, src alignment + validation, streaming sections, source-link UX (hover tooltip, inline "Show original", citation flash), hard-word marks, `/dev/models` page, paper settings + re-render/versioning |
 | M4 | Core interactions | Selection toolbar, highlights, notes (popover + tab + export), Explain with inline controls + variants, Ask threads + **history/continuity**, definitions (cache + popover + clarified feedback), paper + external citations |
-| M5 | Figures (partly deferred) | Done: whole-figure Explain / Ask / Note with the image sent to the model. Deferred: crop tool and region anchors (§12.6) |
+| M5 | Figures | Whole-figure Explain / Ask / Note and region-specific Ask (§12.6) |
 | M6 | Memory + progress (done) | Compact one-line events → batched fast-model updates into capped lists (reader: knows / struggles / interests / style; reading: understood / open questions / struggles); progress line computed by code; memory injected as one compact line; editable in Preferences and Paper settings. Progress from time on screen + ✓ ticks + goal checklist, labelled and hideable. Not built: a separate per-concept familiarity table (the memory lists cover it for now). Feedback → memory out of scope (§12.4). |
 | M7 | Review (done) | Scope picker, Sum up / Quiz split with purposes, quiz generation (MCQ) + grading, notes → questions, spaced repetition (SM-2-lite) + due counts, reminders (in-app). Not built: short-answer grading, browser notifications. |
 | M8 | Polish | Search (FTS), keyboard shortcuts, empty/error states, usage export script, accessibility pass, dark-mode audit of every screen. (Future features: §12.) |
@@ -889,9 +889,10 @@ Written down so the current design leaves room for them.
 - **Alternative to build and compare later (don't replace the current one)**: paragraph-tagged input (`[P0087] …`, no per-sentence tags) and one `src_paragraphs` list per generated block / aside; the server expands paragraph ids to sentence ids so highlights, notes and hover cards keep working.
 - **Decide after the full build**, using `llm_calls` token counts on a few papers: input + output tokens per section for both variants, and how much worse (if at all) the hover / "↗ Original" links feel at paragraph level. Could become a config flag (`render.link_granularity: sentence | paragraph`).
 
-### 12.6 TODO: crop a region of a figure and ask about it (was M5, deferred 2026-12-01)
-- **Now**: whole figures/tables only — hover a figure → Explain figure / Ask about it / Note. The full figure image (high detail) + caption + the sentences that mention it go to the vision model; the Ask panel shows the figure thumbnail ("Asking about: Figure 2").
-- **Later**: crop tool (dashed rectangle on the figure image), server-side crop from the stored high-res image, `figure_region` anchors with normalized rect, region outlines for notes/highlights, and the `figure_ask` task on the `deep` model (already in models.yaml).
+### 12.6 Ask about a region of a figure
+- Use **Select region** on a figure with an image. Draw a rectangle or enter its bounds, then choose **Ask about region**.
+- The Ask thread stores the normalized bounds and shows them on the figure preview. The vision model gets the high-resolution crop, the full figure for context, and the paper references. Follow-up questions reuse the same region.
+- Region-specific notes and highlights are deferred.
 
 ### 12.7 TODO: paper sources beyond arXiv
 - **Now**: arXiv only (`PM_ALLOWED_SOURCES=["arxiv"]`, the default). arXiv links, IDs and arXiv DOIs (10.48550/arXiv.…) work.

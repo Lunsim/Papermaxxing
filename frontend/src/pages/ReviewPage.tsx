@@ -58,6 +58,7 @@ function ReviewFor({ readingId, due, onPick }: { readingId: number; due: { readi
   const remind = useRemind(readingId)
 
   const sections = source?.sections.filter((s) => s.level <= 1 && s.id !== 'sec-front') ?? []
+  const concepts = ov?.concepts ?? []
   const scopeKind = scope.split(':')[0]
   const statusText = reading ? (reading.status === 'done' ? 'Done' : reading.status === 'in_progress' ? 'In progress' : 'Not started') : ''
 
@@ -100,11 +101,11 @@ function ReviewFor({ readingId, due, onPick }: { readingId: number; due: { readi
           options={[
             { value: 'paper', label: 'Whole paper' },
             { value: 'section', label: 'A section' },
-            { value: 'concept', label: 'A concept' },
+            { value: 'concept', label: 'A concept', disabled: concepts.length === 0 },
             { value: 'goal', label: 'My goal' },
           ]}
           value={scopeKind}
-          onChange={(k) => setScope(k === 'section' ? `section:${sections[0]?.id ?? ''}` : k === 'concept' ? `concept:${ov?.concepts[0]?.term ?? ''}` : k)}
+          onChange={(k) => setScope(k === 'section' ? `section:${sections[0]?.id ?? ''}` : k === 'concept' ? `concept:${concepts[0]?.term ?? ''}` : k)}
         />
         {scopeKind === 'section' && (
           <select className="border border-line bg-bg px-2 py-1" aria-label="Section" value={scope} onChange={(e) => setScope(e.target.value)}>
@@ -117,13 +118,14 @@ function ReviewFor({ readingId, due, onPick }: { readingId: number; due: { readi
         )}
         {scopeKind === 'concept' && (
           <select className="border border-line bg-bg px-2 py-1" aria-label="Concept" value={scope} onChange={(e) => setScope(e.target.value)}>
-            {ov?.concepts.map((c) => (
+            {concepts.map((c) => (
               <option key={c.term} value={`concept:${c.term}`}>
                 {c.term}
               </option>
             ))}
           </select>
         )}
+        {ov && concepts.length === 0 && <p className="w-full hint">No concepts have been extracted for this paper yet.</p>}
       </div>
 
       {/* Sum up | Quiz: separate, each explains its purpose */}
@@ -150,17 +152,20 @@ function ReviewFor({ readingId, due, onPick }: { readingId: number; due: { readi
 
       <Notes readingId={readingId} />
 
-      <h2 className="section-title mt-8">Concepts from this paper</h2>
-      {ov && ov.concepts.length === 0 && <p className="hint">Concepts appear after the paper's hard words are extracted.</p>}
-      <div className="flex flex-wrap gap-1.5">
-        {ov?.concepts.map((c) => (
-          <button key={c.term} className="chip" title={c.short_def} onClick={() => (setScope(`concept:${c.term}`), setTab('quiz'))}>
-            {c.term}
-            {c.also_in.length > 0 && <span className="ml-1 text-muted">· also in {c.also_in.join(', ')}</span>}
-          </button>
-        ))}
-      </div>
-      {ov && ov.concepts.length > 0 && <p className="mt-1 hint">Click a concept to quiz yourself on it. Hover for a short definition.</p>}
+      {concepts.length > 0 && (
+        <>
+          <h2 className="section-title mt-8">Concepts from this paper</h2>
+          <div className="flex flex-wrap gap-1.5">
+            {concepts.map((c) => (
+              <button key={c.term} className="chip" title={c.short_def} onClick={() => (setScope(`concept:${c.term}`), setTab('quiz'))}>
+                {c.term}
+                {c.also_in.length > 0 && <span className="ml-1 text-muted">· also in {c.also_in.join(', ')}</span>}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1 hint">Click a concept to quiz yourself on it. Hover for a short definition.</p>
+        </>
+      )}
 
       <div className="mt-10 flex justify-end gap-2">
         <a className="btn" href={`/api/readings/${readingId}/notes/export.md`}>

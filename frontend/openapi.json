@@ -4083,6 +4083,16 @@
               }
             ],
             "title": "Figure Id"
+          },
+          "figure_region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FigureRegion"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4159,6 +4169,16 @@
               }
             ],
             "title": "Figure Id"
+          },
+          "figure_region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FigureRegion"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4169,7 +4189,8 @@
           "section_id",
           "term",
           "note_id",
-          "figure_id"
+          "figure_id",
+          "figure_region"
         ],
         "title": "Anchor",
         "description": "What an interaction is about (PLAN.md \u00a74.2). Always resolvable to source sentences."
@@ -4999,6 +5020,43 @@
           "table_markdown"
         ],
         "title": "Figure"
+      },
+      "FigureRegion": {
+        "properties": {
+          "left": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Left"
+          },
+          "top": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Top"
+          },
+          "right": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Right"
+          },
+          "bottom": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Bottom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "left",
+          "top",
+          "right",
+          "bottom"
+        ],
+        "title": "FigureRegion",
+        "description": "Bounds as fractions of the original image, measured from the top left."
       },
       "GenSentence": {
         "properties": {

@@ -77,7 +77,7 @@ export function Segmented<T extends string | number>({
   label,
   size = 'md',
 }: {
-  options: { value: T; label: string }[]
+  options: { value: T; label: string; disabled?: boolean }[]
   value: T | null // null = nothing selected (e.g. "use my default")
   onChange: (v: T) => void
   label: string
@@ -91,8 +91,9 @@ export function Segmented<T extends string | number>({
           type="button"
           role="radio"
           aria-checked={value === o.value}
+          disabled={o.disabled}
           onClick={() => onChange(o.value)}
-          className={`border-r border-line last:border-r-0 ${size === 'sm' ? 'px-2.5 py-0.5 text-xs' : 'px-3.5 py-1.5'} ${
+          className={`border-r border-line last:border-r-0 disabled:cursor-not-allowed disabled:opacity-50 ${size === 'sm' ? 'px-2.5 py-0.5 text-xs' : 'px-3.5 py-1.5'} ${
             value === o.value ? 'bg-inverse-bg text-inverse-fg' : 'hover:bg-surface'
           }`}
         >

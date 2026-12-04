@@ -5,6 +5,7 @@ from app.core.db import SessionLocal
 from app.models import LlmCall
 from app.services.llm import client as llm
 from app.services.llm import config as cfg
+from app.services.llm.providers.base import LLMResult, ProviderError
 
 CFG = {
     "aliases": {"fast": "openai/small-x", "main": "openai/big-x"},
@@ -64,6 +65,68 @@ def test_fake_llm_call_is_recorded(monkeypatch):
         row = db.query(LlmCall).one()
     assert (row.task, row.trigger, row.paper_id, row.provider, row.status) == ("tldr", "ingest", 3, "fake", "ok")
     assert row.input_tokens > 0 and row.latency_ms is not None
+
+
+@pytest.fixture
+def fallback_providers(monkeypatch):
+    monkeypatch.setattr(get_settings(), "openai_api_key", "test-key")
+    monkeypatch.setattr(get_settings(), "deepseek_api_key", "fallback-test-key")
+    monkeypatch.setenv("PM_MODEL__EXPLAIN", "openai/test")
+    return llm.PROVIDERS["openai"], llm.PROVIDERS["deepseek"]
+
+
+def test_missing_openai_key_uses_deepseek_directly(monkeypatch, fallback_providers):
+    _, deepseek = fallback_providers
+    monkeypatch.setattr(get_settings(), "openai_api_key", "")
+    monkeypatch.setattr(deepseek, "generate", lambda model, **kw: LLMResult(text=model))
+
+    assert llm.status("explain")["provider"] == "deepseek"
+    assert llm.generate("explain", system="s", user="u").text == "deepseek-flash"
+    with SessionLocal() as db:
+        call = db.query(LlmCall).one()
+        assert (call.provider, call.status, call.was_fallback) == ("deepseek", "ok", True)
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+def test_openai_authentication_error_falls_back(monkeypatch, fallback_providers, streaming):
+    primary, deepseek = fallback_providers
+
+    def reject_key(*args, **kwargs):
+        raise ProviderError("Rejected key", authentication_failed=True)
+
+    method = "stream" if streaming else "generate"
+    answer = LLMResult(text="from fallback", data={"result": "from fallback"})
+    monkeypatch.setattr(primary, method, reject_key)
+    monkeypatch.setattr(deepseek, method, lambda model, **kw: iter([("delta", answer.text), ("done", answer)]) if streaming else answer)
+
+    if streaming:
+        assert list(llm.stream("explain", system="s", user="u")) == [("delta", answer.text), ("done", answer)]
+    else:
+        assert llm.generate("explain", system="s", user="u", schema={"type": "object"}).data == answer.data
+
+    with SessionLocal() as db:
+        calls = db.query(LlmCall).order_by(LlmCall.id).all()
+        assert [(c.provider, c.status, c.was_fallback) for c in calls] == [
+            ("openai", "retried", False), ("deepseek", "ok", True),
+        ]
+
+
+def test_fallback_does_not_mix_streamed_answers(monkeypatch, fallback_providers):
+    primary, deepseek = fallback_providers
+
+    def interrupted(*args, **kwargs):
+        yield "delta", "partial answer"
+        raise ProviderError("Connection interrupted", retryable=True)
+
+    def unexpected_fallback(*args, **kwargs):
+        pytest.fail("A partial answer must not switch providers.")
+
+    monkeypatch.setattr(primary, "stream", interrupted)
+    monkeypatch.setattr(deepseek, "stream", unexpected_fallback)
+    stream = llm.stream("explain", system="s", user="u")
+    assert next(stream) == ("delta", "partial answer")
+    with pytest.raises(ProviderError):
+        next(stream)
 
 
 def test_cost_from_pricing(monkeypatch):

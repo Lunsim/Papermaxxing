@@ -14,6 +14,7 @@ from app.models import Note, QuizItem, Reading, Reminder, SummaryAttempt, User
 from app.services import interactions as isvc
 from app.services import memory, review, storage
 from app.services.llm import client as llm
+from app.services.llm.providers.base import ProviderError
 from app.services.rendering import _terms_path
 
 router = APIRouter(tags=["review"])
@@ -154,6 +155,8 @@ def next_questions(reading_id: int, body: NextRequest, user: User = Depends(curr
         items = review.next_questions(db, ctx, r, body.scope, body.only_notes, generate=llm.status("quiz_generate")["enabled"])
     except llm.LLMUnavailable as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"AI unavailable: {e}") from e
+    except ProviderError as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, e.user_message) from e
     return items
 
 
