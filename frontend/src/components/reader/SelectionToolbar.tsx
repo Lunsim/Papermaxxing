@@ -3,6 +3,7 @@
  * Click a sentence or select any text in the paper — original or AI-written —
  * to create an Anchor pointing at the source sentences it covers.
  */
+import { readingBounds } from '../../lib/placement'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useAddHighlight, useHighlights, useRemoveHighlights, type Anchor } from '../../lib/interactions'
 import { plainKey } from '../../lib/shortcuts'
@@ -105,7 +106,8 @@ export function SelectionToolbar({ rootRef }: { rootRef: RefObject<HTMLElement |
     const el = toolbarRef.current
     if (!el || !sel) return
     const { width, height } = el.getBoundingClientRect()
-    const left = Math.max(8, Math.min(sel.x - width / 2, window.innerWidth - width - 8))
+    const { right } = readingBounds() // don't slide under the AI panel
+    const left = Math.max(8, Math.min(sel.x - width / 2, right - width - 8))
     const top = sel.top - height - 8 >= 8 ? sel.top - height - 8 : sel.bottom + 8
     el.style.left = `${left}px`
     el.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`

@@ -105,20 +105,21 @@ export function FigureBlock({ figure, paperId }: { figure: Figure; paperId: numb
   }
 
   return (
-    <figure id={figure.id} data-block data-section={figure.section_id} data-anchor={figure.caption_sentence_ids[0]} className="group/fig relative my-7 scroll-mt-6">
-      <FigureActions figure={figure} src={src} />
-      {figure.kind === 'table' && figure.table_markdown && (
-        <div className="mb-2 flex justify-end gap-2 text-xs">
-          <button className={`link ${!showImage ? 'font-bold' : 'text-muted'}`} onClick={() => setShowImage(false)}>
-            Table
-          </button>
-          {src && (
-            <button className={`link ${showImage ? 'font-bold' : 'text-muted'}`} onClick={() => setShowImage(true)}>
+    <figure id={figure.id} data-block data-section={figure.section_id} data-anchor={figure.caption_sentence_ids[0]} className="group/fig my-7 scroll-mt-6">
+      {/* One row above the figure: Table / Original image switch on the left, actions on the right (nothing overlaps). */}
+      <div className="mb-2 flex min-h-[26px] items-center gap-3 text-xs">
+        {figure.kind === 'table' && figure.table_markdown && src && (
+          <span className="flex gap-2">
+            <button className={`link ${!showImage ? 'font-bold' : 'text-muted'}`} aria-pressed={!showImage} onClick={() => setShowImage(false)}>
+              Table
+            </button>
+            <button className={`link ${showImage ? 'font-bold' : 'text-muted'}`} aria-pressed={showImage} onClick={() => setShowImage(true)}>
               Original image
             </button>
-          )}
-        </div>
-      )}
+          </span>
+        )}
+        <FigureActions figure={figure} src={src} />
+      </div>
       {showImage && src ? (
         <div className="flex justify-center">
           <img src={src} alt={figure.label ?? 'Figure'} loading="lazy" className="max-w-full bg-white p-2 object-contain" style={{ width: Math.min((figure.width ?? 800) / 2, 640), maxHeight: 'min(75vh, 720px)' }} />
@@ -153,7 +154,7 @@ function FigureActions({ figure, src }: { figure: Figure; src: string | null }) 
   const btn = 'border-r border-line px-2.5 py-1 last:border-r-0 hover:bg-surface'
   return (
     <>
-      <div className="pop absolute right-0 top-0 z-10 flex flex-wrap text-xs opacity-0 transition-opacity focus-within:opacity-100 group-hover/fig:opacity-100 [@media(hover:none)]:opacity-100">
+      <div className="pop ml-auto flex flex-wrap text-xs opacity-0 transition-opacity focus-within:opacity-100 group-hover/fig:opacity-100 [@media(hover:none)]:opacity-100">
         {reader.aiOn && (
           <>
             <button type="button" className={btn} onClick={() => reader.openExplain(anchor)}>

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { sendFeedback, useAddNote, useDefinition } from '../../lib/interactions'
 import type { Term } from '../../lib/render'
+import { placePopup } from '../../lib/placement'
 import { toast } from '../../lib/toast'
 import { useReaderOptional } from './ReaderContext'
 
@@ -44,12 +45,35 @@ export function TermMark({ term, children }: { term: Term; children: ReactNode }
       >
         {children}
       </button>
-      {open && <DefinitionCard term={term} onClose={() => setOpen(false)} />}
+      {open && <DefinitionCard term={term} anchorRef={ref} onClose={() => setOpen(false)} />}
     </span>
   )
 }
 
-function DefinitionCard({ term, onClose }: { term: Term; onClose: () => void }) {
+function DefinitionCard({ term, anchorRef, onClose }: { term: Term; anchorRef: RefObject<HTMLSpanElement | null>; onClose: () => void }) {
+  const cardRef = useRef<HTMLSpanElement>(null)
+  // Fixed position inside the reading area: flips left / above when there's no room (never under the AI panel).
+  useLayoutEffect(() => {
+    const place = () => {
+      const card = cardRef.current
+      const word = anchorRef.current?.querySelector('button') ?? anchorRef.current
+      if (!card || !word) return
+      const { left, top } = placePopup(word.getBoundingClientRect(), card.offsetWidth, card.offsetHeight)
+      card.style.left = `${left}px`
+      card.style.top = `${top}px`
+      card.style.visibility = 'visible'
+    }
+    place()
+    const ro = new ResizeObserver(place) // content grows (re-written definition, feedback reasons)
+    if (cardRef.current) ro.observe(cardRef.current)
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [anchorRef])
   const reader = useReaderOptional()
   const [vote, setVote] = useState<'helpful' | 'not_helpful' | null>(null)
   const [reason, setReason] = useState<string | null>(null)
@@ -69,7 +93,7 @@ function DefinitionCard({ term, onClose }: { term: Term; onClose: () => void }) 
   const thumb = (active: boolean) => `border border-line px-1.5 py-0.5 text-base leading-none ${active ? 'bg-inverse-bg text-inverse-fg' : 'hover:bg-surface'}`
 
   return (
-    <span role="dialog" aria-label={`Definition: ${term.term}`} className="pop absolute left-0 top-full z-30 mt-1 block max-h-[70vh] w-[22rem] overflow-y-auto text-sm leading-snug">
+    <span ref={cardRef} role="dialog" aria-label={`Definition: ${term.term}`} style={{ visibility: 'hidden' }} className="pop fixed left-0 top-0 z-30 block max-h-[70vh] w-[22rem] max-w-[calc(100vw-16px)] overflow-y-auto text-left indent-0 text-sm font-normal not-italic leading-snug">
       <span className="flex items-center border-b border-line px-4 py-2">
         <b className="flex-1">Definition</b>
         <button type="button" aria-label="Close" onClick={onClose} className="px-1 text-base hover:opacity-60">
