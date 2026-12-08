@@ -90,7 +90,7 @@ function PaperReader({ readingId }: { readingId: number }) {
     highlighted,
     aiOn,
     familiarity: reading?.settings.familiarity ?? 'some',
-    citationDetail: prefs?.data.ai.citation_detail ?? 'paragraph',
+    citationDetail: reading?.settings.citation_detail ?? prefs?.data.ai.citation_detail ?? 'paragraph',
     openExplain: (anchor) => {
       setTab('explain')
       explain.start(`/api/readings/${readingId}/explain`, { anchor, controls }, { newThread: true })

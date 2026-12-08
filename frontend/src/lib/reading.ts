@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { api, unwrap, type Preferences } from '../api/client'
+import { api, unwrap, type Reading } from '../api/client'
 import type { components } from '../api/schema'
 import { keys } from './papers'
 
@@ -10,7 +10,6 @@ export type Plan = S['Plan-Output']
 export type PlanOut = S['PlanOut']
 export type PlanItem = S['PlanItem-Output']
 export type ProbeQuestion = S['ProbeQuestion']
-export type PreviewOut = S['PreviewOut']
 
 export function useDebounced<T>(value: T, ms = 600): T {
   const [v, setV] = useState(value)
@@ -44,15 +43,6 @@ export function usePlanPreview(paperId: number | null, settings: ReadingSettings
     placeholderData: keepPreviousData,
     queryFn: () =>
       unwrap(api.POST('/api/papers/{paper_id}/plan-preview', { params: { path: { paper_id: paperId! } }, body: { settings: settings! } })),
-  })
-}
-
-export function useAbstractPreview(paperId: number | null, req: S['PreviewRequest'] | null) {
-  return useQuery({
-    queryKey: ['abstract-preview', paperId, req],
-    enabled: paperId != null && !!req,
-    staleTime: Infinity,
-    queryFn: () => unwrap(api.POST('/api/papers/{paper_id}/preview', { params: { path: { paper_id: paperId! } }, body: req! })),
   })
 }
 
@@ -105,6 +95,7 @@ export function useUpdateSettings(readingId: number) {
       unwrap(api.PATCH('/api/readings/{reading_id}/settings', { params: { path: { reading_id: readingId } }, body: { settings: body.settings, keep_edited_plan: body.keep_edited_plan ?? false, replan: true } })),
     onSuccess: (res) => {
       if (res.plan) qc.setQueryData(['plan', readingId], res.plan)
+      qc.setQueryData<Reading>(keys.reading(readingId), (reading) => reading && { ...reading, settings: res.settings })
       qc.invalidateQueries({ queryKey: keys.reading(readingId) })
       qc.invalidateQueries({ queryKey: keys.readings })
       qc.invalidateQueries({ queryKey: ['render', readingId] })
@@ -120,14 +111,4 @@ export function readingStatusLabel(status: string) {
   if (status === 'done') return 'Complete'
   if (status === 'in_progress') return 'In progress'
   return 'Unread'
-}
-
-/** Effective presentation for previews. */
-export function effectivePresentation(s: ReadingSettings, prefs: Preferences | undefined) {
-  const o = s.use_my_preferences ? null : s.overrides
-  return {
-    presentation: o?.presentation ?? prefs?.presentation.mode ?? 'original',
-    explain_with: o?.explain_with ?? prefs?.ai.explain_with ?? ['plain'],
-    explain_with_custom: o?.explain_with_custom ?? prefs?.ai.explain_with_custom ?? '',
-  }
 }

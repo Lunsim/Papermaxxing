@@ -228,6 +228,7 @@ function GenSentences({ sentences, marks }: { sentences: GenSentence[]; marks?: 
 function ShowOriginal({ sentences }: { sentences: GenSentence[] }) {
   const [open, setOpen] = useState(false)
   const idx = useSourceIndex()
+  const detail = useReaderOptional()?.citationDetail
   const ids = [...new Set(sentences.flatMap((s) => s.src))].sort()
   if (ids.length === 0) return null
   return (
@@ -243,7 +244,7 @@ function ShowOriginal({ sentences }: { sentences: GenSentence[] }) {
               <MathText text={idx.sentences.get(id)?.text ?? ''} />
             </span>
           ))}
-          <button type="button" className="mt-1 block text-[11px] text-muted underline" onClick={() => showReference(ids)}>
+          <button type="button" className="mt-1 block text-[11px] text-muted underline" onClick={() => showReference(ids, detail)}>
             Jump to it in the paper
           </button>
         </span>

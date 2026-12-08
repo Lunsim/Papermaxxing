@@ -19,7 +19,7 @@ Inputs: Figma prototype (12 screens: Library, Preferences ×2, Add paper, Reader
 5. **Preference changes**:
    - **User defaults** changed → apply to new readings and to *future AI interactions* only. Existing rendered papers are not touched; they just show an optional "re-render with new defaults" banner.
    - **Paper settings** changed → new plan + new render version. Blocks regenerate lazily, current section first. The old version is kept so the user can revert.
-6. **Before reading**: show the abstract + TLDR first (pulled from Semantic Scholar, with an LLM fallback). Settings are prefilled from defaults. A **live preview** shows the abstract rendered with the chosen settings. A **goal-fit check** warns when the paper may not answer the user's goal.
+6. **Before reading**: show the abstract + TLDR first (pulled from Semantic Scholar, with an LLM fallback). Settings are prefilled from defaults. A **goal-fit check** warns when the paper may not answer the user's goal.
 
 ---
 
@@ -29,7 +29,7 @@ Inputs: Figma prototype (12 screens: Library, Preferences ×2, Add paper, Reader
 |---|---|---|
 | Library | List of papers, reading status, Continue/Review/Start, search | Show Unread, In progress, or Complete. Add "Conversations" count. ("You might like" recommendations: removed; see §12.1.) |
 | Preferences | About you, known topics (New/Some/Expert), goals, **presentation (Original / AI-expanded / AI-summarized)**, when AI helps, answer length, explain-with (Plain words / Examples / Other…), after-reading. (Language dropdown: removed; English only, see §12.2.) | **Collapsible sections**, each with a "What this changes" line and a **live preview**. **Detailed topic picker** (hierarchical, searchable). **Theme: Light / Dark / System.** "What Papermaxxing remembers about you" (memory viewer). |
-| Add paper | Upload / arXiv / DOI, per-paper goal, familiarity + **✦ Ask Me**, time, "anything to find out", AI settings with "use my preferences", reading plan panel, "Good to know first" | Show the **TLDR together with the abstract** first; repeat the TLDR at the top of the plan panel. **Custom goal** option. **Goal-fit warning**. **Editable plan** (read/skim/skip/optional, reorder, time). **Preview** of the paper in the chosen presentation. |
+| Add paper | Upload / arXiv / DOI, per-paper goal, familiarity + **✦ Ask Me**, time, "anything to find out", AI settings with "use my preferences", reading plan panel, "Good to know first" | Show the **TLDR together with the abstract** first; repeat the TLDR at the top of the plan panel. **Custom goal** option. **Goal-fit warning**. **Editable plan** (read/skim/skip/optional, reorder, time). Per-paper reference highlighting uses the account default until changed. |
 | Reader | 3 columns: Sections/Figures/Reading status · paper · AI panel (Explain/Ask/Notes, AI on/off). Selection toolbar (Highlight / Note / Explain / Ask). Dashed hard words → Definition popover (👍/👎, Ask AI, Save to notes). Figure crop → Ask with the image. Expand icon on AI answer. Paper settings modal. | **Length + depth controls inside** Explain/Ask. **Citations**: paper (`§3.2 ¶1 ↗`) **and external** (`[1] ↗`). **Conversation history** (thread list, resume). Notes: **Refine with AI**, **Make review questions**. Definition feedback label: "Was this explanation helpful *to you*?". **"Show original" expands the source sentences inline** (no PDF viewer). |
 | Review | Paper picker, Sum up, Quiz, My notes, Concepts, Export, Remind | **Split Sum Up and Quiz** into separate tabs/collapsibles, each with a one-line purpose. **Scope picker**: whole paper / a section / a concept / my reading goal. Smaller activities (3 questions per round). Questions generated from notes show here. |
 
@@ -290,7 +290,7 @@ Interactions:
   - **Editable**: click the icon to cycle state, drag to reorder, ✕ to remove. A total time is shown against the budget.
   - "Regenerate plan" and "Reset" buttons. An edited plan gets `edited_by_user = true` and is not overwritten by later recomputes unless the user confirms.
 - "Good to know first" concept chips. Click one → definition popover (same component as the reader).
-- **Preview tab**: "How this paper will read" shows the **abstract rendered** in the chosen presentation, side by side with the original. This demonstrates the effect of the settings on *this* paper.
+- **References in answers**: use the account default, highlight the whole paragraph, or highlight the exact sentence for this paper.
 
 **Start reading →**
 - Creates the render version and kicks off block generation, prioritized by plan order (first ★ section first).
@@ -650,7 +650,7 @@ llm_calls(
 - **Definitions with blocks**: `terms[].short_def` from block generation seeds the `definitions` cache at the reading's level. The popover then opens instantly, and the long/in-context version is generated only on "More" or 👎.
 - Streaming to the client: each section's blocks are saved as they finish, and `GET /render/{id}/stream` pushes `section_ready` events. The reader replaces skeletons.
 
-**`render_preview(paper_id, settings, target="abstract")`**: same prompt as blocks, on the abstract only, not persisted (cached by settings hash). Used by the Add-paper Preview tab and the Preferences live preview for custom options.
+**`render_preview(paper_id, settings, target="abstract")`**: same prompt as blocks, on the abstract only, not persisted (cached by settings hash). The Preferences live preview uses the same renderer with a sample passage.
 
 ### 6.6 Interactions (all `TaskSpec`s through `run_task`)
 
@@ -817,7 +817,7 @@ Dev (dev flag only)
 |---|---|---|
 | M0 | Skeleton (2–3 days) | Monorepo, FastAPI + SQLite + Alembic, Vite app, routing, theme tokens + **dark/light/system toggle**, typed API client, **sign up / log in / log out** + route guard, empty onboarding wizard shell, seed demo user |
 | M1 | Ingest + Original-mode reader | Upload/arXiv/DOI, metadata + TLDR fast path, Docling parse, sentence IDs, figure/table extraction, reader showing `original` blocks (no LLM yet), Library list. Model config file + provider interface + OpenAI adapter. |
-| M2 | Preferences + Add paper | Collapsible prefs with explanations, topic taxonomy picker, prefs versioning, static preview grid; Add page with TLDR/abstract, defaults prefill, custom goal, plan + goal-fit, editable plan, Ask Me, abstract preview |
+| M2 | Preferences + Add paper | Collapsible prefs with explanations, topic taxonomy picker, prefs versioning, static preview grid; Add page with TLDR/abstract, defaults prefill, custom goal, plan + goal-fit, editable plan, Ask Me, and per-paper citation highlighting |
 | M3 | Adapted rendering | `run_task` core, ContextBuilder v1, block generation for all 3 presentations, src alignment + validation, streaming sections, source-link UX (hover tooltip, inline "Show original", citation flash), hard-word marks, `/dev/models` page, paper settings + re-render/versioning |
 | M4 | Core interactions | Selection toolbar, highlights, notes (popover + tab + export), Explain with inline controls + variants, Ask threads + **history/continuity**, definitions (cache + popover + clarified feedback), paper + external citations |
 | M5 | Figures | Whole-figure Explain / Ask / Note and region-specific Ask (§12.6) |

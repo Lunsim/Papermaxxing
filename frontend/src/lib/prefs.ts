@@ -8,6 +8,11 @@ export type PreviewRequest = components['schemas']['PreviewRequest']
 
 export const PREFS_KEY = ['prefs'] as const
 
+export const CITATION_DETAIL_OPTIONS = [
+  { value: 'paragraph', label: 'Whole paragraph' },
+  { value: 'sentence', label: 'Exact sentence' },
+] as const
+
 export function usePrefs() {
   return useQuery({ queryKey: PREFS_KEY, queryFn: () => unwrap(api.GET('/api/me/prefs')) })
 }

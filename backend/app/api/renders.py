@@ -61,7 +61,8 @@ def activate(rv_id: int, user: User = Depends(current_user), db: Session = Depen
     rv, r = _rv(db, rv_id, user)
     r.current_render_version_id = rv.id
     if saved := (rv.settings_snapshot or {}).get("reading_settings"):
-        r.settings = saved
+        # The highlight preference applies to all versions of this paper.
+        r.settings = {**saved, "citation_detail": (r.settings or {}).get("citation_detail")}
     db.commit()
     return rendering.render_out(db, r, rv)
 

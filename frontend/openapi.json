@@ -7111,6 +7111,21 @@
           "overrides": {
             "$ref": "#/components/schemas/ReadingOverrides-Input"
           },
+          "citation_detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sentence",
+                  "paragraph"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citation Detail"
+          },
           "progress_measure": {
             "type": "string",
             "enum": [
@@ -7173,6 +7188,21 @@
           "overrides": {
             "$ref": "#/components/schemas/ReadingOverrides-Output"
           },
+          "citation_detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sentence",
+                  "paragraph"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citation Detail"
+          },
           "progress_measure": {
             "type": "string",
             "enum": [
@@ -7193,6 +7223,7 @@
           "find_out",
           "use_my_preferences",
           "overrides",
+          "citation_detail",
           "progress_measure"
         ],
         "title": "ReadingSettings"

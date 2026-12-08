@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Level = Literal["new", "some", "expert"]
+CitationDetail = Literal["sentence", "paragraph"]
 
 
 class _Model(BaseModel):
@@ -45,7 +46,7 @@ class AIHelp(_Model):
     explain_with_custom: str = ""
     cite_external: bool = False
     # What a clicked reference in an AI answer highlights in the paper.
-    citation_detail: Literal["sentence", "paragraph"] = "paragraph"
+    citation_detail: CitationDetail = "paragraph"
 
 
 class AfterReading(_Model):

@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import type { Preferences } from '../../api/client'
 import {
+  CITATION_DETAIL_OPTIONS,
   EXPLAIN_OPTIONS,
   GOAL_OPTIONS,
   LENGTH_OPTIONS,
@@ -178,10 +179,7 @@ export function AiHelpSection({ prefs, update }: Props) {
       <Field title="References in answers" effect="AI answers point to the part of the paper they're based on. Clicking a reference highlights this much of the paper.">
         <Segmented
           label="Reference highlight"
-          options={[
-            { value: 'paragraph', label: 'Whole paragraph' },
-            { value: 'sentence', label: 'Exact sentence' },
-          ]}
+          options={[...CITATION_DETAIL_OPTIONS]}
           value={ai.citation_detail}
           onChange={(v) => update((p) => void (p.ai.citation_detail = v))}
         />

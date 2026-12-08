@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 /**
  * One user's journey through M0–M2, in order:
- * sign up → onboarding → preferences → add a paper → plan / Ask Me / preview → read → paper settings → log out / in.
+ * sign up → onboarding → preferences → add a paper → plan / Ask Me → read → paper settings → log out / in.
  */
 test.describe.configure({ mode: 'serial' })
 
@@ -134,11 +134,12 @@ test('✦ Ask Me suggests a familiarity level', async () => {
   await expect(dialog).toHaveCount(0)
 })
 
-test('preview tab shows the abstract in the chosen presentation', async () => {
-  await page.getByRole('button', { name: 'Preview the paper' }).click()
-  await expect(page.getByText(/The abstract as it will read with your settings \(AI-summarized/)).toBeVisible()
-  await expect(page.getByText('Writing a preview…')).toHaveCount(0, { timeout: 60_000 })
-  await page.getByRole('button', { name: 'Preview the paper' }).click()
+test('Add Paper shows the abstract once and lets readers set citation highlights', async () => {
+  await expect(page.getByText('Abstract', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Preview the paper', exact: true })).toHaveCount(0)
+  const highlights = page.getByRole('radiogroup', { name: 'Reference highlight for this paper' })
+  await expect(highlights.getByRole('radio', { name: 'Use my default (Whole paragraph)', exact: true })).toBeChecked()
+  await highlights.getByRole('radio', { name: 'Exact sentence', exact: true }).click()
 })
 
 test('start reading opens the reader with plan markers and settings summary', async () => {
@@ -168,6 +169,7 @@ test('paper settings: changing the goal re-plans; plan edits save', async () => 
   // An interaction-only change doesn't re-plan.
   await page.getByRole('button', { name: '⚙ Paper settings' }).click()
   await dialog.getByRole('button', { name: /Advanced options/ }).click()
+  await expect(dialog.getByRole('radiogroup', { name: 'Reference highlight for this paper' }).getByRole('radio', { name: 'Exact sentence' })).toBeChecked()
   await dialog.getByText('Use my preferences').click()
   await dialog.getByRole('radiogroup', { name: 'Answer length for this paper' }).getByRole('radio', { name: 'Short' }).click()
   await expect(dialog.getByText('Saving will update your reading plan')).toHaveCount(0)
@@ -312,9 +314,20 @@ test('Explain streams an answer with paper citations; quick actions and controls
   await expect(chip).toBeVisible({ timeout: 60_000 })
   await expect(panel.getByLabel('Settings used for this answer').first()).toBeVisible()
   await chip.click() // jumps to the source and keeps it highlighted (light blue) until you click elsewhere
-  await expect(page.locator('article .pm-ref').first()).toBeVisible()
+  await expect(page.locator('article [data-sid].pm-ref').first()).toBeVisible()
   await page.locator('article h2').first().click()
   await expect(page.locator('article .pm-ref')).toHaveCount(0)
+
+  await page.getByRole('button', { name: '⚙ Paper settings' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Settings for this paper' })
+  await dialog.getByRole('button', { name: /Advanced options/ }).click()
+  const highlights = dialog.getByRole('radiogroup', { name: 'Reference highlight for this paper' })
+  await highlights.getByRole('radio', { name: 'Whole paragraph', exact: true }).click()
+  await expect(dialog.getByText('Saving will update your reading plan')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Settings saved')
+  await chip.click()
+  await expect(page.locator('article :is([data-pid], figcaption).pm-ref').first()).toBeVisible()
 
   await expect(panel.getByRole('radio', { name: 'Short' })).toBeChecked()
   await expect(panel.getByRole('radio', { name: 'Short' })).toHaveClass(/bg-inverse-bg/)

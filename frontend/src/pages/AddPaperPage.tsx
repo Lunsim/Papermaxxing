@@ -4,11 +4,9 @@ import { ErrorState } from '../components/ui/States'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap, type Paper } from '../api/client'
-import { AbstractPreview } from '../components/plan/AbstractPreview'
 import { PaperSettingsForm } from '../components/plan/PaperSettingsForm'
 import { PlanEditor } from '../components/plan/PlanEditor'
 import { Thumb } from '../components/Thumb'
-import { Collapsible } from '../components/ui/controls'
 import { isProcessing, keys, useAddLink, useAiStatus, useJobStream, usePaper, useRetry, useUpload } from '../lib/papers'
 import { usePrefs } from '../lib/prefs'
 import { type Plan, type ReadingSettings, planInputs, usePlanPreview, useReadingDefaults, useStartReading } from '../lib/reading'
@@ -111,11 +109,6 @@ function SetupForPaper({ paper }: { paper: Paper }) {
             setEdited(s)
             if (JSON.stringify(planInputs(s)) !== JSON.stringify(planInputs(settings))) setPlanEdits(null)
           }}
-          advancedContent={(
-            <Collapsible title="Preview the paper">
-              <AbstractPreview paperId={paper.id} settings={settings} prefs={prefs?.data} />
-            </Collapsible>
-          )}
         />
       </section>
 

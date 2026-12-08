@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Preferences } from '../../api/client'
 import {
+  CITATION_DETAIL_OPTIONS,
   EXPLAIN_OPTIONS,
   GOAL_OPTIONS,
   LENGTH_OPTIONS,
@@ -70,7 +71,7 @@ export function PaperSettingsForm({ paperId, settings: s, onChange, prefs, compa
         <input className="input" placeholder="e.g. How is this different from RNNs?" value={s.find_out} onChange={(e) => set({ find_out: e.target.value })} />
       </Field>
 
-      <Collapsible title="Advanced options" summary="Familiarity, time, and presentation">
+      <Collapsible title="Advanced options" summary="Familiarity, time, presentation, and references">
         <Field title="How well do you know this topic?" effect={compact ? undefined : 'More background is explained when you’re new. Not sure? Let a 3-question check decide.'}>
           <div className="flex flex-wrap items-center gap-3">
             <Segmented label="Familiarity" options={[...LEVEL_OPTIONS]} value={s.familiarity} onChange={(familiarity) => set({ familiarity })} />
@@ -82,6 +83,18 @@ export function PaperSettingsForm({ paperId, settings: s, onChange, prefs, compa
 
         <Field title="How much time do you have?" effect={compact ? undefined : 'The plan fits what to read, skim or skip into this time.'}>
           <Segmented label="Time" options={TIME_OPTIONS} value={s.time_budget} onChange={(time_budget) => set({ time_budget })} />
+        </Field>
+
+        <Field title="References in answers" effect="Choose how much text a paper citation highlights.">
+          <RadioList
+            label="Reference highlight for this paper"
+            options={[
+              { value: 'default', label: `Use my default (${labelOf(CITATION_DETAIL_OPTIONS, prefs?.ai.citation_detail ?? 'paragraph')})` },
+              ...CITATION_DETAIL_OPTIONS,
+            ]}
+            value={s.citation_detail ?? 'default'}
+            onChange={(detail) => set({ citation_detail: detail === 'default' ? null : detail })}
+          />
         </Field>
 
         <div className={compact ? '' : 'box'}>

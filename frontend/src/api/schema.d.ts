@@ -2666,6 +2666,8 @@ export interface components {
              */
             use_my_preferences: boolean;
             overrides?: components["schemas"]["ReadingOverrides-Input"];
+            /** Citation Detail */
+            citation_detail?: ("sentence" | "paragraph") | null;
             /**
              * Progress Measure
              * @default paper
@@ -2708,6 +2710,8 @@ export interface components {
              */
             use_my_preferences: boolean;
             overrides: components["schemas"]["ReadingOverrides-Output"];
+            /** Citation Detail */
+            citation_detail: ("sentence" | "paragraph") | null;
             /**
              * Progress Measure
              * @default paper

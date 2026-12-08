@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.prefs import Level
+from app.schemas.prefs import CitationDetail, Level
 
 Goal = Literal["main_idea", "how_it_works", "ideas_for_my_work", "worth_reading", "full_paper", "custom"]
 PresentationMode = Literal["original", "expanded", "summarized"]
@@ -33,6 +33,7 @@ class ReadingSettings(_Out):
     find_out: str = ""  # "Anything you want to find out?"
     use_my_preferences: bool = True
     overrides: ReadingOverrides = Field(default_factory=ReadingOverrides)
+    citation_detail: CitationDetail | None = None  # None uses the current account default
     progress_measure: Literal["goal", "paper", "hidden"] = "paper"
 
 

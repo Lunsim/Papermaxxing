@@ -613,7 +613,7 @@ function NoteCard({ note }: { note: Note }) {
             <p key={c.claim} className="mt-1 text-xs">
               ⚠ Corrected: {c.claim}{' '}
               {c.src.length > 0 && (
-                <button className="link" onClick={() => showReference(c.src)}>
+                <button className="link" onClick={() => showReference(c.src, reader.citationDetail)}>
                   {idx.sentenceLabel(c.src[0]).split(' · ')[0]} ↗
                 </button>
               )}

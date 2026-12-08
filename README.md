@@ -144,7 +144,8 @@ Export everything as CSV from **/dev/models → Export usage CSV** (or `GET /api
 - **Add paper** — arXiv link → TLDR + abstract → your goal, familiarity (✦ Ask Me quiz), time → an editable AI reading plan with a goal-fit warning → start.
 - **Reader**
   - Original / AI-expanded / AI-summarized (changed in ⚙ Paper settings → Save; the previous version is kept). Sections are written one at a time as you reach them.
-  - “↗ Original” shows the source of any AI-written text; references in answers highlight the source paragraph.
+  - “↗ Original” shows the source of any AI-written text. References in answers take you to the cited passage.
+  - Under **Paper settings → Advanced options**, choose whole-paragraph or exact-sentence citation highlights, or use your account default.
   - Underlined hard words → short definition, “Explain more”, feedback.
   - Select text → Highlight / Note / Explain / Ask (keys H / N / E / A). Explain and Ask stream answers with per-answer length / depth / sources and keep a conversation history. **Paper only** is the default. Choose **+ Web** to search via DeepSeek before generating the reply, with provider-supplied source links. DeepSeek bills successful direct searches separately.
   - Figures → Explain / Ask / Note (the image is sent to the model).

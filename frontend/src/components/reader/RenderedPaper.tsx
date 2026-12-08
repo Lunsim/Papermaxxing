@@ -11,6 +11,7 @@ import { ensureSections, renderKey, useExpandParagraph, useRemoveBlock, type Ren
 import { toast } from '../../lib/toast'
 import { FigureBlock, GeneratedBlock, ParagraphBlock, SectionHeading } from './blocks'
 import { planTermMarks, type TermMarks } from './markTerms'
+import { useReader } from './ReaderContext'
 import { goToAnchor, useSourceIndex } from './SourceIndex'
 
 type Props = {
@@ -28,6 +29,7 @@ export function RenderedPaper({ render, readingId, initialSentence, initialRef, 
   const ref = useRef<HTMLDivElement>(null)
   const qc = useQueryClient()
   const idx = useSourceIndex()
+  const { citationDetail } = useReader()
   const requested = useRef(new Set<string>())
 
   // ---- lazy generation: one section at a time — the earliest unwritten section near the viewport ----
@@ -125,7 +127,7 @@ export function RenderedPaper({ render, readingId, initialSentence, initialRef, 
     if (initialRef && restored.current !== render.id) {
       const target = initialRef.startsWith('fig:') ? { figure_id: initialRef.slice(4), sentence_ids: [] } : { figure_id: null, sentence_ids: initialRef.split(',') }
       const t = window.setTimeout(() => {
-        if (goToAnchor(target)) restored.current = render.id
+        if (goToAnchor(target, citationDetail)) restored.current = render.id
       }, 300)
       return () => window.clearTimeout(t)
     }
@@ -141,7 +143,7 @@ export function RenderedPaper({ render, readingId, initialSentence, initialRef, 
       el.scrollIntoView({ block: 'center' })
       restored.current = render.id
     }
-  }, [initialSentence, initialRef, render, idx])
+  }, [initialSentence, initialRef, render, idx, citationDetail])
 
   // ---- scroll-spy + saved position ----
   useEffect(() => {
