@@ -7,7 +7,7 @@ You can highlight, take notes, ask questions, get definitions, track your progre
 The full design is in **[PLAN.md](PLAN.md)**; open items are in **[TODO.md](TODO.md)**.
 
 ```
-backend/    Python 3.11+ · FastAPI · SQLite (SQLAlchemy + Alembic) · OpenAI · Docling (PDF parsing)
+backend/    Python 3.11+ · FastAPI · SQLite (SQLAlchemy + Alembic) · DeepSeek Flash · Docling (PDF parsing)
 frontend/   React 19 · TypeScript · Vite · Tailwind · TanStack Query
 prototype/  The original HTML wireframes
 ```
@@ -18,7 +18,7 @@ prototype/  The original HTML wireframes
 
 - **[uv](https://docs.astral.sh/uv/)** — Python package manager (it installs the right Python for you)
 - **Node.js 20+** and npm
-- An **OpenAI API key** (optional but needed for every AI feature)
+- A **DeepSeek API key** for AI features
 - About 3 GB of disk space — Docling (the PDF layout parser) pulls in PyTorch and downloads its models on first use
 - Google Chrome — only for the end-to-end tests
 - **Docker** (optional) — enables isolated LaTeXML conversion of original TeX when arXiv HTML is unavailable. Build the converter image once from `backend`: `docker build -t papermaxxing-latexml:local - < latexml.Dockerfile`. If Docker or the image is unavailable, PDF parsing still works. LaTeXML is the sole TeX converter; no Pandoc or pylatexenc installation is needed. The build reads only the Dockerfile from stdin, not the backend directory. After building, optionally run `PM_TEST_LATEXML=1 uv run pytest tests/test_arxiv_ingest.py -v` from `backend` to exercise an actual isolated TeX-to-HTML conversion.
@@ -73,13 +73,13 @@ Stop each server with **Ctrl+C**. Data lives in `backend/data/` (database, parse
 
 ### 4.1 `backend/.env`
 
-Everything is optional except `GEMINI_API_KEY` if you want the default Gemini AI features. Settings with a `PM_` prefix belong to the app.
+Set `DEEPSEEK_API_KEY` to use the default AI features. Settings with a `PM_` prefix belong to the app.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `GEMINI_API_KEY` | — | Enables all AI features with the default Gemini 3.5 Flash-Lite model. Without it the app still works: plans fall back to rules, and AI buttons explain why they're unavailable. |
+| `DEEPSEEK_API_KEY` | — | Enables the default DeepSeek Flash model. Plans can fall back to rules without a key. |
+| `GEMINI_API_KEY` | — | Used for an explicit Gemini model override. |
 | `OPENAI_API_KEY` | — | Used when a model alias or task selects an `openai/<model>` reference. |
-| `DEEPSEEK_API_KEY` | — | Enables DeepSeek Flash as the backup for OpenAI tasks when the OpenAI key is missing or rejected, or the provider returns a transient error. |
 | `S2_API_KEY` | — | Free [Semantic Scholar](https://www.semanticscholar.org/product/api) key. Makes TLDR / metadata lookups reliable (the keyless pool is often rate-limited). |
 | `PM_SESSION_SECRET` | `dev-only-change-me` | Signs the login cookie. **Change it** for any shared deployment. |
 | `PM_SESSION_MAX_AGE_DAYS` | `30` | How long a login lasts. |
@@ -88,10 +88,11 @@ Everything is optional except `GEMINI_API_KEY` if you want the default Gemini AI
 | `PM_ALLOWED_SOURCES` | `["arxiv"]` | Ways to add a paper. Also implemented but not yet well tested: `"doi"`, `"pdf_url"`, `"upload"` — e.g. `PM_ALLOWED_SOURCES='["arxiv","upload"]'`. The Add page adapts. |
 | `PM_PARSER` | `docling` | PDF fallback only: `docling` (better layout, tables, figures) or `pymupdf` (fast, no ML). |
 | `PM_PARSE_TIMEOUT` | `300` | Seconds before a stalled Docling parse falls back to the fast parser. |
-| `PM_DEV_MODE` | `true` | Enables the developer page (`/dev/models`) and usage export. Set `false` for a study deployment. |
+| `PM_DEV_MODE` | `false` | Enables the developer model page and usage export. |
+| `PM_STUDY_FEEDBACK` | `false` | Shows optional thumbs-up and thumbs-down on AI answers for study feedback. |
 | `PM_DEV_AUTO_LOGIN` | — | e.g. `demo`: skips the login page while developing. **Never** use in a shared deployment. |
 | `PM_LLM_FAKE` | `false` | `1` = a fake model that returns empty-but-valid answers (tests / offline demos). |
-| `PM_MODEL__<TASK>` | — | Override one task's model, e.g. `PM_MODEL__EXPLAIN=fast` or `PM_MODEL__EXPLAIN=gemini/gemini-3.5-flash-lite`. |
+| `PM_MODEL__<TASK>` | — | Override one task's model, e.g. `PM_MODEL__EXPLAIN=fast` or `PM_MODEL__EXPLAIN=deepseek/deepseek-flash`. |
 | `PM_CORS_ORIGINS` | `localhost:5173` | Only needed if the frontend is served from another origin. |
 
 ### 4.2 Which model does what — `backend/config/models.yaml`
@@ -101,9 +102,9 @@ mapped to an alias, and the aliases to models:
 
 ```yaml
 aliases:
-  fast: gemini/gemini-3.5-flash-lite
-  main: gemini/gemini-3.5-flash-lite
-  deep: gemini/gemini-3.5-flash-lite
+  fast: deepseek/deepseek-flash
+  main: deepseek/deepseek-flash
+  deep: deepseek/deepseek-flash
 tasks:
   explain: { model: main, max_tokens: 1200 }
   define_short: { model: fast, max_tokens: 300 }
@@ -111,9 +112,9 @@ tasks:
 ```
 
 - Change an alias to move every task that uses it; change a task line to move just that task.
-- For OpenAI with DeepSeek fallback, point the desired aliases or tasks at `openai/<model>` and set `DEEPSEEK_API_KEY` in `backend/.env`. An available DeepSeek key also lets those tasks run when `OPENAI_API_KEY` is unset.
+- If a previous demo used OpenAI overrides, reset those tasks to the YAML default from **Developer: models**. Saved overrides take precedence over the aliases in this file.
 - `reasoning_effort` (default `low`) and `max_tokens` can be set per task.
-- You can also switch a task's model live on **/dev/models** (user menu → Developer: models), compare models side by side, and see calls / tokens per task.
+- You can also switch a task's model live with `PM_DEV_MODE=true` at **/dev/models** (user menu → Developer: models), compare models side by side, and see calls / tokens per task.
 
 ### 4.3 Cost tracking — `backend/config/pricing.yaml`
 
@@ -145,11 +146,11 @@ Export everything as CSV from **/dev/models → Export usage CSV** (or `GET /api
   - Original / AI-expanded / AI-summarized (changed in ⚙ Paper settings → Save; the previous version is kept). Sections are written one at a time as you reach them.
   - “↗ Original” shows the source of any AI-written text; references in answers highlight the source paragraph.
   - Underlined hard words → short definition, “Explain more”, feedback.
-  - Select text → Highlight / Note / Explain / Ask (keys H / N / E / A). Explain and Ask stream answers with per-answer length / depth / sources and keep a conversation history.
+  - Select text → Highlight / Note / Explain / Ask (keys H / N / E / A). Explain and Ask stream answers with per-answer length / depth / sources and keep a conversation history. **Paper only** is the default. Choose **+ Web** to search via DeepSeek before generating the reply, with provider-supplied source links. DeepSeek bills successful direct searches separately.
   - Figures → Explain / Ask / Note (the image is sent to the model).
-  - Outline with plan markers, progress (time on screen + ✓), goal checklist, “Mark as done → Review”.
+  - Outline with plan markers, section checkmarks, and a goal checklist. Reading status is **Unread**, **In progress**, or **Complete**. Use **Mark complete → Review** when you finish.
   - Press **?** for keyboard shortcuts.
-- **Review** — per paper and scope: Quiz (3 at a time, spaced repetition) and Sum it up, notes, concepts, reminders.
+- **Review** — per paper and scope: Quiz (3 at a time, spaced repetition) and Sum it up, notes, and concepts.
 - **My preferences** — your defaults with a live preview, day / night mode, and the editable memory the AI keeps about you.
 
 ---

@@ -70,7 +70,7 @@ def health():
 @api.get("/ai/status", tags=["meta"], dependencies=[Depends(current_user)])
 def ai_status() -> dict:
     """Whether AI features are usable (model IDs + API key configured)."""
-    return llm.status()
+    return {**llm.status(), "dev_mode": settings.dev_mode, "study_feedback": settings.study_feedback}
 
 
 app.include_router(api)

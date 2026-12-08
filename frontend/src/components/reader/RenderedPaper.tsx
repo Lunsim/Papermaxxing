@@ -4,8 +4,8 @@
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Paragraph } from '../../api/client'
-import { savePosition } from '../../lib/papers'
+import type { Paragraph, Reading } from '../../api/client'
+import { keys, savePosition } from '../../lib/papers'
 import { reportVisibility } from '../../lib/progress'
 import { ensureSections, renderKey, useExpandParagraph, useRemoveBlock, type RenderOut, type RenderSection } from '../../lib/render'
 import { toast } from '../../lib/toast'
@@ -19,11 +19,12 @@ type Props = {
   initialSentence: string | null
   initialRef?: string | null // 'S0412,S0413' or 'fig:fig-2': show this instead of the saved position
   onDone: () => void
+  complete: boolean
   canExpand: boolean
   onCurrentSection: (id: string) => void
 }
 
-export function RenderedPaper({ render, readingId, initialSentence, initialRef, canExpand, onCurrentSection, onDone }: Props) {
+export function RenderedPaper({ render, readingId, initialSentence, initialRef, canExpand, onCurrentSection, onDone, complete }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const qc = useQueryClient()
   const idx = useSourceIndex()
@@ -33,7 +34,7 @@ export function RenderedPaper({ render, readingId, initialSentence, initialRef, 
   useEffect(() => {
     const root = ref.current
     // Do not spend AI requests generating an outdated version.
-    if (!root || render.stale) return
+    if (!root || render.stale || (!canExpand && render.presentation !== 'original')) return
     const near = new Set<string>()
     let timer: number | undefined
     const request = () => {
@@ -42,7 +43,9 @@ export function RenderedPaper({ render, readingId, initialSentence, initialRef, 
       const next = render.sections.find((s) => near.has(s.section_id) && (s.status === 'pending' || s.status === 'failed') && !requested.current.has(s.section_id))
       if (!next) return
       requested.current.add(next.section_id)
-      ensureSections(render.id, [next.section_id]).then((r) => qc.setQueryData(renderKey(readingId), r)).catch(() => {})
+      ensureSections(render.id, [next.section_id])
+        .then((updated) => qc.setQueryData<RenderOut>(renderKey(readingId), (current) => current?.id === updated.id ? updated : current))
+        .catch(() => {})
     }
     const io = new IntersectionObserver(
       (entries) => {
@@ -61,7 +64,7 @@ export function RenderedPaper({ render, readingId, initialSentence, initialRef, 
       io.disconnect()
       window.clearTimeout(timer)
     }
-  }, [render.id, render.sections, render.stale, readingId, qc])
+  }, [render.id, render.presentation, render.sections, render.stale, readingId, qc, canExpand])
 
   // A new render version starts with nothing requested.
   useEffect(() => {
@@ -159,7 +162,13 @@ export function RenderedPaper({ render, readingId, initialSentence, initialRef, 
       lastSid = sid
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
-        savePosition(readingId, sectionId, sid).catch(() => {})
+        savePosition(readingId, sectionId, sid).then((updated) => {
+          const key = keys.reading(readingId)
+          if (updated.status === 'in_progress' && qc.getQueryData<Reading>(key)?.status === 'not_started') {
+            qc.setQueryData<Reading>(key, (current) => current && { ...current, status: 'in_progress' })
+            qc.invalidateQueries({ queryKey: keys.readings })
+          }
+        }).catch(() => {})
       }, 1500)
     }
     const onScroll = () => {
@@ -173,7 +182,7 @@ export function RenderedPaper({ render, readingId, initialSentence, initialRef, 
       window.clearTimeout(timer)
       window.clearTimeout(initial)
     }
-  }, [render.id, readingId, onCurrentSection])
+  }, [render.id, readingId, onCurrentSection, qc])
 
   return (
     <div ref={ref} className="min-w-0 flex-1 overflow-y-auto">
@@ -185,7 +194,7 @@ export function RenderedPaper({ render, readingId, initialSentence, initialRef, 
           <p className="font-bold">Finished reading?</p>
           <p className="mb-3 text-sm text-muted">Check what stuck with a short quiz, sum it up in your own words, and see your notes.</p>
           <button className="btn-primary" onClick={onDone}>
-            Mark as done → Review
+            {complete ? 'Go to Review →' : 'Mark complete → Review'}
           </button>
         </div>
       </article>
@@ -236,7 +245,7 @@ function SectionView({ section: s, render, readingId, canExpand }: { section: Re
         <>
           {head && <SectionHeading section={head} />}
           <div className="mb-6 animate-pulse space-y-2" aria-live="polite">
-            <p className="hint">{render.stale ? 'Refresh this version to continue.' : ai ? '✦ Writing this section for you…' : 'Loading original section…'}</p>
+            <p className="hint">{render.stale ? 'Refresh this version to continue.' : ai && !canExpand ? 'Turn on AI help to generate this section, or choose Original in Paper settings.' : ai ? '✦ Writing this section for you…' : 'Loading original section…'}</p>
             <div className="h-3 w-full bg-surface" />
             <div className="h-3 w-11/12 bg-surface" />
             <div className="h-3 w-4/5 bg-surface" />
@@ -248,9 +257,7 @@ function SectionView({ section: s, render, readingId, canExpand }: { section: Re
           {head && <SectionHeading section={head} />}
           <p className="mb-6 text-danger">
             {s.error ?? 'Couldn’t write this section.'}{' '}
-            <button className="link" onClick={retry}>
-              Try again
-            </button>
+            {(!ai || canExpand) && <button className="link" onClick={retry}>Try again</button>}
           </p>
         </>
       )}
@@ -264,20 +271,20 @@ function SectionView({ section: s, render, readingId, canExpand }: { section: Re
               <button className="link" onClick={() => setShowOriginal((v) => !v)} aria-expanded={showOriginal}>
                 {showOriginal ? 'Hide section' : 'Show the original section'}
               </button>
-              {ai && (
+              {ai && canExpand && (
                 <button className="link" onClick={writeAi}>
                   Write the {render.presentation === 'expanded' ? 'AI-expanded' : 'AI-summarized'} version
                 </button>
               )}
             </div>
           </div>
-          {showOriginal && <Blocks section={s} marks={marks} skipHeading canExpand={canExpand} onExpand={onExpand} expanding={expanding} onRemove={(id) => remove.mutate({ rvId: render.id, blockId: id })} />}
+          {showOriginal && <Blocks section={s} marks={canExpand ? marks : undefined} skipHeading canExpand={canExpand} onExpand={onExpand} expanding={expanding} onRemove={(id) => remove.mutate({ rvId: render.id, blockId: id })} />}
         </>
       )}
       {s.status === 'ready' && !s.collapsed && (
         <>
           {s.error && <p className="mb-2 mt-6 border border-line-soft px-3 py-1.5 hint">{s.error}</p>}
-          <Blocks section={s} marks={marks} canExpand={canExpand} onExpand={onExpand} expanding={expanding} onRemove={(id) => remove.mutate({ rvId: render.id, blockId: id })} />
+          <Blocks section={s} marks={canExpand ? marks : undefined} canExpand={canExpand} onExpand={onExpand} expanding={expanding} onRemove={(id) => remove.mutate({ rvId: render.id, blockId: id })} />
         </>
       )}
     </section>

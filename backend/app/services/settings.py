@@ -76,5 +76,4 @@ def profile_text(prefs: Preferences) -> str:
         parts.append("Knows: " + ", ".join(f"{t.topic} ({t.level})" for t in a.known_topics) + ".")
     if g.learn_topics:
         parts.append("Wants to learn: " + ", ".join(g.learn_topics) + ".")
-    parts.append("Reading style: " + g.reading_style.replace("_", " ") + ".")
-    return " ".join(parts)
+    return " ".join(parts) or "A general academic reader."

@@ -35,7 +35,10 @@ export function useActivateRender(readingId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (rvId: number) => unwrap(api.POST('/api/renders/{rv_id}/activate', { params: { path: { rv_id: rvId } } })),
-    onSuccess: (r) => qc.setQueryData(renderKey(readingId), r),
+    onSuccess: async (r) => {
+      await qc.invalidateQueries({ queryKey: keys.reading(readingId) })
+      qc.setQueryData(renderKey(readingId), r)
+    },
   })
 }
 

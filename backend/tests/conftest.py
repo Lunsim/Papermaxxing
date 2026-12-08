@@ -6,6 +6,7 @@ from pathlib import Path
 _tmp = Path(tempfile.mkdtemp(prefix="pm-test-"))
 os.environ["PM_DATA_DIR"] = str(_tmp)
 os.environ["PM_DEV_AUTO_LOGIN"] = ""
+os.environ["PM_DEV_MODE"] = "1"
 os.environ["OPENAI_API_KEY"] = ""  # tests never call the real API
 os.environ["DEEPSEEK_API_KEY"] = ""
 os.environ["GEMINI_API_KEY"] = ""  # tests never call the real API

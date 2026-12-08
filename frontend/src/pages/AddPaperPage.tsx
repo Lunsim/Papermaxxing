@@ -8,10 +8,10 @@ import { AbstractPreview } from '../components/plan/AbstractPreview'
 import { PaperSettingsForm } from '../components/plan/PaperSettingsForm'
 import { PlanEditor } from '../components/plan/PlanEditor'
 import { Thumb } from '../components/Thumb'
-import { Segmented } from '../components/ui/controls'
+import { Collapsible } from '../components/ui/controls'
 import { isProcessing, keys, useAddLink, useAiStatus, useJobStream, usePaper, useRetry, useUpload } from '../lib/papers'
 import { usePrefs } from '../lib/prefs'
-import { type Plan, type ReadingSettings, usePlanPreview, useReadingDefaults, useStartReading } from '../lib/reading'
+import { type Plan, type ReadingSettings, planInputs, usePlanPreview, useReadingDefaults, useStartReading } from '../lib/reading'
 
 /**
  * Add a paper (PLAN.md §5.4). M1: step 1 (upload / link) + "What is this paper?"
@@ -86,7 +86,6 @@ function SetupForPaper({ paper }: { paper: Paper }) {
   const settings = edited ?? defaults
   const plan = usePlanPreview(paper.id, settings)
   const [planEdits, setPlanEdits] = useState<Plan | null>(null)
-  const [tab, setTab] = useState<'plan' | 'preview'>('plan')
   const start = useStartReading()
   const navigate = useNavigate()
 
@@ -110,64 +109,36 @@ function SetupForPaper({ paper }: { paper: Paper }) {
           prefs={prefs?.data}
           onChange={(s) => {
             setEdited(s)
-            setPlanEdits(null) // new answers -> fresh suggested plan
+            if (JSON.stringify(planInputs(s)) !== JSON.stringify(planInputs(settings))) setPlanEdits(null)
           }}
+          advancedContent={(
+            <Collapsible title="Preview the paper">
+              <AbstractPreview paperId={paper.id} settings={settings} prefs={prefs?.data} />
+            </Collapsible>
+          )}
         />
       </section>
 
       <aside className="flex w-full flex-col gap-3 lg:sticky lg:top-6 lg:w-[400px]">
         <div className="box bg-surface">
-          <div className="mb-3 flex items-center gap-2">
-            <h3 className="flex-1 font-bold">Your reading plan</h3>
-            <Segmented
-              label="Plan or preview"
-              size="sm"
-              options={[
-                { value: 'plan', label: 'Plan' },
-                { value: 'preview', label: 'Preview' },
-              ]}
-              value={tab}
-              onChange={setTab}
+          <h3 className="mb-3 font-bold">Your reading plan</h3>
+          <p className="mb-2 hint">Edit the suggested sections or read in any order.</p>
+          {shownPlan ? (
+            <PlanEditor
+              plan={shownPlan}
+              budget={settings.time_budget}
+              onChange={setPlanEdits}
+              loading={plan.isFetching}
+              edited={!!planEdits}
+              onRegenerate={planEdits ? () => setPlanEdits(null) : () => plan.refetch()}
             />
-          </div>
-          {paper.tldr && <p className="mb-3 border-l-2 border-line pl-2 text-sm">{paper.tldr}</p>}
-          {tab === 'plan' ? (
-            <>
-              <p className="mb-2 hint">Based on your answers. You can still read in any order.</p>
-              {shownPlan ? (
-                <PlanEditor
-                  plan={shownPlan}
-                  budget={settings.time_budget}
-                  onChange={setPlanEdits}
-                  loading={plan.isFetching}
-                  edited={!!planEdits}
-                  onRegenerate={planEdits ? () => setPlanEdits(null) : () => plan.refetch()}
-                />
-              ) : plan.isError ? (
-                <ErrorState title="Couldn't make a plan" error={plan.error} onRetry={() => plan.refetch()} />
-              ) : (
-                <p className="hint">Making a plan for you…</p>
-              )}
-            </>
+          ) : plan.isError ? (
+            <ErrorState title="Couldn't make a plan" error={plan.error} onRetry={() => plan.refetch()} />
           ) : (
-            <AbstractPreview paperId={paper.id} settings={settings} prefs={prefs?.data} />
+            <p className="hint">Making a plan for you…</p>
           )}
-          <div className="mt-4 flex items-center gap-2 border-t border-line-soft pt-3">
-            <span className="flex-1 text-xs">Progress bar tracks</span>
-            <Segmented
-              label="Progress bar tracks"
-              size="sm"
-              options={[
-                { value: 'goal', label: 'My goal' },
-                { value: 'paper', label: 'Whole paper' },
-                { value: 'hidden', label: 'Hide' },
-              ]}
-              value={settings.progress_measure}
-              onChange={(progress_measure) => setEdited({ ...settings, progress_measure })}
-            />
-          </div>
         </div>
-        <button className="btn-primary w-full" disabled={start.isPending || !shownPlan} onClick={onStart}>
+        <button className="btn-primary w-full" disabled={start.isPending || !shownPlan || plan.isPlaceholderData || plan.isFetching} onClick={onStart}>
           {start.isPending ? 'Starting…' : 'Start reading →'}
         </button>
         {start.isError && <p className="text-danger">{(start.error as Error).message}</p>}

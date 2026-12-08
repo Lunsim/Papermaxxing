@@ -113,11 +113,22 @@ class QuestionsOut(_Out):
 
 # ---------- threads ----------
 
+class WebSource(_Out):
+    title: str
+    url: str
+
+
+class ReplyCitations(_Out):
+    paper: list[str] = Field(default_factory=list)
+    web: list[WebSource] = Field(default_factory=list)
+    web_status: Literal["cited", "results", "empty", "failed"] | None = None
+
+
 class MessageOut(_Out):
     id: int
     role: str
     content: str
-    citations: dict
+    citations: ReplyCitations
     controls: dict
     status: str
     created_at: datetime

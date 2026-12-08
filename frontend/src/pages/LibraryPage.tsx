@@ -4,10 +4,9 @@ import { api, unwrap } from '../api/client'
 import { PageHeader } from '../components/ui/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/States'
 import { NOTE_LABEL_TEXT } from '../lib/interactions'
-import { useDebounced } from '../lib/reading'
+import { readingStatusLabel, useDebounced } from '../lib/reading'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Reading } from '../api/client'
-import { ProgressBar } from '../components/ProgressBar'
 import { Thumb } from '../components/Thumb'
 import { isProcessing, useReadings, useRemoveReading } from '../lib/papers'
 
@@ -151,15 +150,11 @@ function LibraryRow({ reading: r }: { reading: Reading }) {
     ? 'Processing failed — open to retry'
     : processing
       ? 'Processing…'
-      : r.status === 'not_started'
-        ? 'Not started'
-        : r.current_section_title
-          ? `Stopped at ${r.current_section_title}`
-          : 'In progress'
+      : readingStatusLabel(r.status)
 
   const action = failed || processing ? { label: 'Open', to: `/add?paper=${p.id}` } : done
     ? { label: 'Review', to: `/review?reading=${r.id}` }
-    : { label: r.status === 'not_started' ? 'Start' : 'Continue', to: `/read/${r.id}` }
+    : { label: r.status === 'not_started' ? 'Start reading' : 'Continue reading', to: `/read/${r.id}` }
 
   return (
     <li className="group flex items-center gap-4 border-b border-line p-3.5 last:border-b-0">
@@ -173,15 +168,12 @@ function LibraryRow({ reading: r }: { reading: Reading }) {
             .filter(Boolean)
             .join(' · ')}
         </p>
-        <p className={`hint ${failed ? 'text-danger' : ''}`}>{subtitle}</p>
+        <p className={`hint ${failed ? 'text-danger' : ''}`}>
+          <span>{subtitle}</span>
+          {!processing && !failed && r.status === 'in_progress' && r.current_section_title && ` · Stopped at ${r.current_section_title}`}
+        </p>
       </div>
-      {!processing && !failed && (done || r.progress_label) && (
-        <div className="flex flex-col items-start">
-          <ProgressBar value={done ? 1 : r.progress} label={done ? 'Done' : undefined} />
-          {!done && <span className="mt-0.5 text-[11px] text-muted">{r.progress_label.split(' · ')[0]}</span>}
-        </div>
-      )}
-      <Link to={action.to} className="btn w-[104px]">
+      <Link to={action.to} className={done || failed || processing ? "btn whitespace-nowrap" : "btn-primary whitespace-nowrap"}>
         {action.label}
       </Link>
       <button

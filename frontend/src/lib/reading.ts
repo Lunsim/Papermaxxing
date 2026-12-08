@@ -116,6 +116,12 @@ export const ACTION_ICON: Record<string, string> = { read: '★', skim: '◐', o
 export const ACTION_LABEL: Record<string, string> = { read: 'read', skim: 'skim', optional: 'optional', skip: 'skip' }
 export const ACTION_CYCLE = ['read', 'skim', 'optional', 'skip'] as const
 
+export function readingStatusLabel(status: string) {
+  if (status === 'done') return 'Complete'
+  if (status === 'in_progress') return 'In progress'
+  return 'Unread'
+}
+
 /** Effective presentation for previews. */
 export function effectivePresentation(s: ReadingSettings, prefs: Preferences | undefined) {
   const o = s.use_my_preferences ? null : s.overrides

@@ -5,8 +5,7 @@
 #   tasks.<task>  ->  defaults
 # Aliases (fast/main/deep) are expanded last, so changing one alias moves every task that uses it.
 #
-# Gemini 3.5 Flash-Lite is the default. Set any alias or task to openai/<model>
-# if you also configure OPENAI_API_KEY.
+# DeepSeek Flash is the default for all tasks. Other providers can be selected in developer mode.
 
 providers:
   gemini: { api_key_env: GEMINI_API_KEY }
@@ -15,9 +14,9 @@ providers:
   # anthropic: { api_key_env: ANTHROPIC_API_KEY }   # adapter not implemented yet
 
 aliases:
-  fast: gemini/gemini-3.5-flash-lite
-  main: gemini/gemini-3.5-flash-lite
-  deep: gemini/gemini-3.5-flash-lite
+  fast: deepseek/deepseek-flash
+  main: deepseek/deepseek-flash
+  deep: deepseek/deepseek-flash
 
 # temperature is omitted by default. reasoning_effort is used only by providers
 # that support it (Gemini safely ignores it).

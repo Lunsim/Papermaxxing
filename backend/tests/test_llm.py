@@ -135,3 +135,68 @@ def test_cost_from_pricing(monkeypatch):
     assert version == "v1"
     assert cost == pytest.approx(0.5 * 1.0 + 0.5 * 0.1 + 0.25 * 4.0)
     assert cfg.cost_usd("openai", "unknown", input_tokens=1, cached_input_tokens=0, output_tokens=1)[0] is None
+
+
+def test_deepseek_flash_is_the_default_for_all_tasks():
+    config = cfg.load_models_config()
+    for task in config["tasks"]:
+        model = cfg.resolve(task, override=config["tasks"][task]["model"], cfg=config)
+        assert (model.provider, model.model) == ("deepseek", "deepseek-flash")
+
+
+@pytest.mark.parametrize("has_citation", [True, False])
+def test_deepseek_returns_citations_or_retrieved_results(has_citation):
+    from app.services.llm.providers.deepseek_provider import _response_result
+
+    retrieved = {"url": "https://www.nist.gov/example", "title": "Search result"}
+    cited = {"url": "https://www.nist.gov/actual", "title": "Cited page"}
+    annotations = [{"type": "url_citation", **cited}] if has_citation else []
+    result = _response_result({
+        "status": "completed",
+        "output": [
+            {"type": "web_search_call", "kind": "search", "status": "completed",
+             "action": {"type": "search", "sources": [retrieved, {"url": "javascript:void(0)"}]}},
+            {"type": "message", "content": [{"type": "output_text", "text": "Answer", "annotations": annotations}]},
+        ],
+    })
+    assert result.usage.web_searches == 1
+    assert result.data["web"] == [cited if has_citation else retrieved]
+    assert result.data["web_results_only"] is not has_citation
+
+
+def test_deepseek_searches_before_generating_and_only_keeps_retrieved_links(monkeypatch):
+    import json
+    import httpx
+    from app.services.llm.providers.deepseek_provider import DeepSeekProvider
+
+    monkeypatch.setattr(get_settings(), "deepseek_api_key", "test-key")
+    a = {"url": "https://example.com/one", "title": "First result"}
+    b = {"url": "https://example.com/two", "title": "Second result"}
+    requests = []
+
+    def respond(request):
+        requests.append(request.url.path)
+        body = json.loads(request.content)
+        if request.url.path.endswith("/search"):
+            assert body["query"] == "paper concept"
+            return httpx.Response(200, json={"results": [a, {**b, "summary": "Supporting text"}]})
+        assert "tools" not in body
+        assert "Supporting text" in body["input"][0]["content"][0]["text"]
+        answer = {"status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": "Supported statement [W2]. [W20]"},
+        ]}]}
+        event = {"type": "response.completed", "response": answer}
+        return httpx.Response(200, text=f"data: {json.dumps(event)}\n\n")
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        events = list(DeepSeekProvider(client).stream(
+            "deepseek-flash", system="System", user="Question", max_tokens=150,
+            tools=[{"type": "web_search", "query": "paper concept"}],
+        ))
+    assert requests == ["/v1/tools/search", "/responses"]
+    assert events[0] == ("status", "Searching the web…")
+    kind, answer = events[-1]
+    assert kind == "done"
+    assert answer.text == "Supported statement."
+    assert answer.data["web"] == [b]
+    assert answer.usage.web_searches == 1

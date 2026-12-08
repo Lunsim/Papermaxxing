@@ -204,9 +204,14 @@ def _check_ai(task: str) -> None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"AI unavailable: {st['reason']}")
 
 
-def _start_stream(db: Session, r: Reading, user: User, thread: Thread, content: str, controls, kind: str) -> StreamingResponse:
+def _start_stream(
+    db: Session, r: Reading, user: User, thread: Thread, content: str, controls, kind: str,
+    *, depth_override: str | None = None,
+) -> StreamingResponse:
     ctx = svc.load_ctx(db, r, user.id)
-    ctl = svc.resolve_controls(controls, ctx.eff, ctx.prefs)
+    ctl = svc.resolve_controls(controls, ctx.eff)
+    if depth_override:
+        ctl["depth"] = depth_override
     db.add(Message(thread_id=thread.id, role="user", content=content, controls=ctl))
     db.commit()
     return StreamingResponse(svc.stream_reply(thread.id, ctl, kind, user.id), media_type="text/event-stream", headers=STREAM_HEADERS)
@@ -253,7 +258,8 @@ def post_message(tid: int, body: MessageIn, user: User = Depends(current_user), 
         _log(db, user, r.id, "variant", None, f"wanted a {'simpler' if body.variant == 'simpler' else 'more technical' if body.variant == 'technical' else 'example-based'} explanation of: {t.title[:60]}")
     elif not body.variant:
         _log(db, user, r.id, "ask", None, f"follow-up on {t.title[:50]}: {content[:100]}")
-    return _start_stream(db, r, user, t, content, body.controls, t.kind)
+    depth = {"simpler": "intuitive", "technical": "technical"}.get(body.variant)
+    return _start_stream(db, r, user, t, content, body.controls, t.kind, depth_override=depth)
 
 
 # ---------------- definitions & feedback ----------------

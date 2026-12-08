@@ -17,7 +17,7 @@ test.afterAll(async () => {
   await page.close()
 })
 
-test('sign up lands on onboarding; the wizard saves choices', async () => {
+test('sign up lands on short onboarding and saves the default goal', async () => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/login/)
   await page.getByRole('link', { name: 'Create an account' }).click()
@@ -30,23 +30,9 @@ test('sign up lands on onboarding; the wizard saves choices', async () => {
   await page.getByRole('button', { name: 'Create account' }).click()
 
   await expect(page).toHaveURL(/\/welcome/)
-  await expect(page.getByRole('heading', { name: 'About you' })).toBeVisible()
-  await page.getByRole('radio', { name: "Master's" }).click()
-  await page.getByPlaceholder('e.g. Computer Science, Psychology').fill('Computer Science')
-  const topic = page.getByPlaceholder(/Add a topic you know/)
-  await topic.fill('Transformers')
-  await page.getByRole('button', { name: /Transformers & attention/ }).click()
-  await expect(page.getByText('Transformers & attention')).toBeVisible()
-
-  await page.getByRole('button', { name: 'Next →' }).click()
-  await expect(page.getByRole('heading', { name: 'Your goals' })).toBeVisible()
-  await page.getByRole('button', { name: 'Next →' }).click()
-  await expect(page.getByRole('heading', { name: 'How the paper is presented' })).toBeVisible()
-  await page.getByRole('radio', { name: /^AI-expanded/ }).check()
-  // The preview panel switches to the expanded sample.
-  await expect(page.locator('aside').getByText('AI-expanded', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Next →' }).click()
-  await page.getByRole('button', { name: 'Finish' }).click()
+  await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible()
+  await page.getByRole('radio', { name: 'Ideas for my work' }).click()
+  await page.getByRole('button', { name: 'Go to library' }).click()
 
   await expect(page).toHaveURL('http://localhost:5174/')
   await expect(page.getByRole('heading', { name: 'Add your first paper' })).toBeVisible()
@@ -55,13 +41,13 @@ test('sign up lands on onboarding; the wizard saves choices', async () => {
 test('preferences: saved onboarding answers persist, edits save, preview reacts', async () => {
   await page.getByRole('link', { name: 'My preferences' }).click()
   await expect(page.getByRole('heading', { name: 'My preferences' })).toBeVisible()
-  // From onboarding:
-  await expect(page.getByRole('radio', { name: "Master's" })).toHaveAttribute('aria-checked', 'true')
-  await expect(page.getByRole('radio', { name: /^AI-expanded/ })).toBeChecked()
-
-  // The preview panel shows expanded text with added asides (from the precomputed grid).
+  await page.getByRole('button', { name: /Your goals/ }).click()
+  await expect(page.getByRole('radio', { name: /Find ideas for my own work/ })).toBeChecked()
+  await expect(page.getByRole('button', { name: /After reading/ })).toHaveCount(0)
   const preview = page.locator('aside').filter({ hasText: 'Preview' })
-  await expect(preview.getByText('AI-expanded')).toBeVisible()
+  await expect(preview.getByText('Original content', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /Advanced settings/ }).click()
+  await page.getByRole('button', { name: /How the paper is presented/ }).click()
   await page.getByRole('radio', { name: /^AI-summarized/ }).check()
   await expect(preview.getByText('AI-summarized')).toBeVisible()
 
@@ -74,6 +60,8 @@ test('preferences: saved onboarding answers persist, edits save, preview reacts'
   await page.reload()
   await page.getByRole('button', { name: /How AI helps/ }).click()
   await expect(page.getByRole('radiogroup', { name: 'Answer length' }).getByRole('radio', { name: 'Long' })).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('button', { name: /Advanced settings/ }).click()
+  await page.getByRole('button', { name: /How the paper is presented/ }).click()
   await expect(page.getByRole('radio', { name: /^AI-summarized/ })).toBeChecked()
 
   // Memory editor
@@ -104,6 +92,8 @@ test('add a paper by arXiv link: progress, TLDR + abstract, AI plan', async () =
 })
 
 test('changing time re-plans; plan items are editable', async () => {
+  await expect(page.getByRole('radiogroup', { name: 'Time' })).toHaveCount(0)
+  await page.getByRole('button', { name: /Advanced options/ }).click()
   await page.getByRole('radiogroup', { name: 'Time' }).getByRole('radio', { name: '15 min' }).click()
   // Wait for the new plan to arrive and fit the shorter budget.
   const total = page.getByText(/^\d+ min \/ 15$/)
@@ -145,10 +135,10 @@ test('✦ Ask Me suggests a familiarity level', async () => {
 })
 
 test('preview tab shows the abstract in the chosen presentation', async () => {
-  await page.getByRole('radiogroup', { name: 'Plan or preview' }).getByRole('radio', { name: 'Preview' }).click()
+  await page.getByRole('button', { name: 'Preview the paper' }).click()
   await expect(page.getByText(/The abstract as it will read with your settings \(AI-summarized/)).toBeVisible()
   await expect(page.getByText('Writing a preview…')).toHaveCount(0, { timeout: 60_000 })
-  await page.getByRole('radiogroup', { name: 'Plan or preview' }).getByRole('radio', { name: 'Plan' }).click()
+  await page.getByRole('button', { name: 'Preview the paper' }).click()
 })
 
 test('start reading opens the reader with plan markers and settings summary', async () => {
@@ -165,22 +155,23 @@ test('paper settings: changing the goal re-plans; plan edits save', async () => 
   const dialog = page.getByRole('dialog', { name: 'Settings for this paper' })
   await dialog.getByRole('radio', { name: 'How it works' }).click()
   await expect(dialog.getByText('Saving will update your reading plan')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Save' }).click()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('reading plan updated', { timeout: 60_000 })
 
   await page.getByRole('button', { name: '⚙ Paper settings' }).click()
   await dialog.getByRole('button', { name: 'Reading plan' }).click()
   const row = dialog.getByRole('list', { name: 'Reading plan' }).getByRole('listitem').nth(2)
   await row.getByRole('button', { name: /Click to change/ }).click()
-  await dialog.getByRole('button', { name: 'Save' }).click()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Reading plan saved')
 
   // An interaction-only change doesn't re-plan.
   await page.getByRole('button', { name: '⚙ Paper settings' }).click()
+  await dialog.getByRole('button', { name: /Advanced options/ }).click()
   await dialog.getByText('Use my preferences').click()
   await dialog.getByRole('radiogroup', { name: 'Answer length for this paper' }).getByRole('radio', { name: 'Short' }).click()
   await expect(dialog.getByText('Saving will update your reading plan')).toHaveCount(0)
-  await dialog.getByRole('button', { name: 'Save' }).click()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Settings saved')
 })
 
@@ -188,6 +179,7 @@ test('paper settings: changing the goal re-plans; plan edits save', async () => 
 async function setPresentation(label: 'Original content' | 'AI-expanded' | 'AI-summarized') {
   await page.getByRole('button', { name: '⚙ Paper settings' }).click()
   const dialog = page.getByRole('dialog', { name: 'Settings for this paper' })
+  await dialog.getByRole('button', { name: /Advanced options/ }).click()
   const group = dialog.getByRole('radiogroup', { name: 'Presentation for this paper' })
   if (!(await group.isVisible())) await dialog.getByText('Use my preferences').click()
   const radio = group.getByRole('radio', { name: label })
@@ -196,7 +188,7 @@ async function setPresentation(label: 'Original content' | 'AI-expanded' | 'AI-s
     return
   }
   await radio.check()
-  await dialog.getByRole('button', { name: 'Save' }).click()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('re-rendering', { timeout: 60_000 })
 }
 
@@ -224,13 +216,14 @@ test('hard words are marked and show a definition', async () => {
   // New to the topic -> more terms get marked. This also re-renders (new version).
   await page.getByRole('button', { name: '⚙ Paper settings' }).click()
   const dialog = page.getByRole('dialog', { name: 'Settings for this paper' })
+  await dialog.getByRole('button', { name: /Advanced options/ }).click()
   const newRadio = dialog.getByRole('radiogroup', { name: 'Familiarity' }).getByRole('radio', { name: 'New' })
   if ((await newRadio.getAttribute('aria-checked')) === 'true') {
     // Ask Me may already have set "New" (Save is then correctly disabled: nothing changed).
     await dialog.getByRole('button', { name: 'Cancel' }).click()
   } else {
     await newRadio.click()
-    await dialog.getByRole('button', { name: 'Save' }).click()
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByRole('status')).toContainText('re-rendering', { timeout: 60_000 })
   }
 
@@ -248,7 +241,7 @@ test('original mode: ✦ Expand adds an explanation you can remove', async () =>
   const expand = para.getByRole('button', { name: 'Expand paragraph' })
   await expect(expand).toBeVisible()
   await expand.click()
-  const aside = page.locator('article aside').filter({ hasText: '✦ You asked' })
+  const aside = page.locator('article aside').filter({ has: page.getByRole('button', { name: 'Remove this explanation' }) })
   await expect(aside).toBeVisible({ timeout: 60_000 })
   await aside.getByRole('button', { name: 'Remove this explanation' }).click()
   await expect(aside).toHaveCount(0, { timeout: 15_000 })
@@ -262,15 +255,20 @@ test('back to the previous version', async () => {
 // ---------------- M4: selection, highlights, notes, Explain / Ask, definitions ----------------
 
 async function selectText(loc: import('@playwright/test').Locator) {
-  await loc.scrollIntoViewIfNeeded()
-  await loc.evaluate((el) => {
-    const r = document.createRange()
-    r.selectNodeContents(el)
-    const s = window.getSelection()!
-    s.removeAllRanges()
-    s.addRange(r)
-    el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
-  })
+  await expect(async () => {
+    await loc.scrollIntoViewIfNeeded()
+    await loc.evaluate(async (el) => {
+      // Scrolling dismisses the toolbar. Let that event settle before creating the selection.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      const r = document.createRange()
+      r.selectNodeContents(el)
+      const s = window.getSelection()!
+      s.removeAllRanges()
+      s.addRange(r)
+      el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    })
+    await expect(toolbar()).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 5_000 })
 }
 
 const toolbar = () => page.getByRole('toolbar', { name: 'Selection actions' })
@@ -295,8 +293,8 @@ test('select text → note, shown in the Notes tab', async () => {
   await toolbar().getByRole('button', { name: 'Note' }).click()
   const dialog = page.getByRole('dialog', { name: /^New note/ })
   await dialog.getByLabel('Note text').fill('Why does this matter? bleu is 28')
-  await dialog.getByRole('radio', { name: 'Question' }).click()
-  await dialog.getByRole('button', { name: 'Save' }).click()
+  await dialog.getByRole('radio', { name: 'Question to revisit' }).click()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('tab', { name: 'Notes' })).toHaveAttribute('aria-selected', 'true')
   const panel = page.getByRole('complementary', { name: 'AI help' })
   await expect(panel.getByText('Why does this matter? bleu is 28')).toBeVisible()
@@ -312,16 +310,26 @@ test('Explain streams an answer with paper citations; quick actions and controls
   await expect(panel.getByText('You selected:')).toBeVisible()
   const chip = panel.getByRole('button', { name: /^§.*↗$|^Abstract.*↗$|¶\d+ ↗$/ }).first()
   await expect(chip).toBeVisible({ timeout: 60_000 })
-  await expect(panel.getByText('Helpful to you?').first()).toBeVisible()
+  await expect(panel.getByLabel('Settings used for this answer').first()).toBeVisible()
   await chip.click() // jumps to the source and keeps it highlighted (light blue) until you click elsewhere
   await expect(page.locator('article .pm-ref').first()).toBeVisible()
   await page.locator('article h2').first().click()
   await expect(page.locator('article .pm-ref')).toHaveCount(0)
 
+  await expect(panel.getByRole('radio', { name: 'Short' })).toBeChecked()
+  await expect(panel.getByRole('radio', { name: 'Short' })).toHaveClass(/bg-inverse-bg/)
+  await expect(panel.getByRole('radio', { name: 'Standard' })).toBeChecked()
+  await expect(panel.getByRole('radio', { name: 'Paper only' })).toBeChecked()
+  await expect(panel.getByText('Helpful to you?')).toHaveCount(0)
   await panel.getByRole('button', { name: 'Simpler' }).click()
-  await expect(panel.getByText('Helpful to you?')).toHaveCount(2, { timeout: 60_000 })
-  await panel.getByRole('radiogroup', { name: 'Answer length' }).getByRole('radio', { name: 'Long' }).click()
-  await expect(panel.getByText('Helpful to you?')).toHaveCount(3, { timeout: 60_000 })
+  await expect(panel.getByLabel('Settings used for this answer').last()).toHaveText('Short · Intuitive · Paper only', { timeout: 60_000 })
+  await panel.getByRole('radio', { name: 'Long' }).click()
+  await panel.getByRole('radio', { name: 'Technical' }).click()
+  await expect(panel.getByLabel('Settings used for this answer')).toHaveCount(2)
+  await panel.getByRole('button', { name: 'Regenerate' }).click()
+  await expect(panel.getByLabel('Settings used for this answer').last()).toHaveText('Long · Technical · Paper only', { timeout: 60_000 })
+  await panel.getByRole('button', { name: 'Use my defaults' }).click()
+  await expect(panel.getByRole('radio', { name: 'Short' })).toBeChecked()
   await panel.getByRole('button', { name: '+ Save to notes' }).first().click()
   await expect(page.getByRole('status')).toHaveText('Saved to notes')
 })
@@ -332,7 +340,7 @@ test('follow-up continues in Ask; conversations are kept in history', async () =
   await panel.getByLabel('Follow-up question').press('Enter')
   await expect(page.getByRole('tab', { name: 'Ask' })).toHaveAttribute('aria-selected', 'true')
   await expect(panel.getByText('You: Can you say that in one sentence?')).toBeVisible()
-  await expect(panel.getByText('Helpful to you?').last()).toBeVisible({ timeout: 60_000 })
+  await expect(panel.getByLabel('Settings used for this answer').last()).toBeVisible({ timeout: 60_000 })
 
   // New conversation about the whole paper
   await panel.getByLabel('Conversation').selectOption('')
@@ -340,7 +348,7 @@ test('follow-up continues in Ask; conversations are kept in history', async () =
   await panel.getByLabel('Your question').fill('What is the single main contribution?')
   await panel.getByRole('button', { name: 'Send' }).click()
   await expect(panel.getByText('You: What is the single main contribution?')).toBeVisible()
-  await expect(panel.getByText('Helpful to you?').last()).toBeVisible({ timeout: 60_000 })
+  await expect(panel.getByLabel('Settings used for this answer').last()).toBeVisible({ timeout: 60_000 })
   const options = await panel.getByLabel('Conversation').locator('option').allTextContents()
   expect(options.some((o) => o.startsWith('Explain:'))).toBe(true)
   expect(options.some((o) => o.startsWith('What is the single main contribution?'))).toBe(true)
@@ -365,7 +373,7 @@ test('definition popup (Figma): short definition, 👎 rewrites it, Explain more
   await card.getByRole('button', { name: 'Explain more →' }).click()
   await expect(page.getByRole('tab', { name: 'Explain' })).toHaveAttribute('aria-selected', 'true')
   const panel = page.getByRole('complementary', { name: 'AI help' })
-  await expect(panel.getByText('Helpful to you?').first()).toBeVisible({ timeout: 60_000 })
+  await expect(panel.getByLabel('Settings used for this answer').first()).toBeVisible({ timeout: 60_000 })
 })
 
 test('notes: refine with AI and make review questions', async () => {
@@ -378,7 +386,13 @@ test('notes: refine with AI and make review questions', async () => {
   await card.getByRole('button', { name: 'Accept' }).click()
   await expect(page.getByRole('status')).toHaveText('Note updated')
 
-  await panel.getByRole('button', { name: 'Make review questions' }).click()
+  const savedFilter = panel.getByRole('radio', { name: 'Saved from AI' })
+  await savedFilter.click()
+  await expect(panel.getByText('Saved from AI', { exact: true }).last()).toBeVisible()
+  await expect(panel.getByRole('link', { name: 'Export notes' })).toHaveCount(0)
+  const note = panel.getByRole('button', { name: 'Note actions' }).last()
+  await note.click()
+  await panel.getByRole('menuitem', { name: '✦ Make review questions' }).click()
   await expect(page.getByRole('status')).toContainText(/review questions added|No questions/, { timeout: 90_000 })
 })
 
@@ -389,7 +403,7 @@ test('whole figure: Explain figure sends the image and shows its thumbnail', asy
   await fig.getByRole('button', { name: 'Explain figure' }).click()
   const panel = page.getByRole('complementary', { name: 'AI help' })
   await expect(panel.getByRole('img', { name: 'Figure 2' })).toBeVisible()
-  await expect(panel.getByText('Helpful to you?').first()).toBeVisible({ timeout: 60_000 })
+  await expect(panel.getByLabel('Settings used for this answer').first()).toBeVisible({ timeout: 60_000 })
   await fig.hover()
   await fig.getByRole('button', { name: 'Note' }).click()
   await page.getByRole('dialog', { name: 'New note · Figure 2' }).getByRole('button', { name: 'Save' }).click()
@@ -400,8 +414,11 @@ test('AI off hides AI actions; highlights and notes still work', async () => {
   const panel = page.getByRole('complementary', { name: 'AI help' })
   await panel.getByRole('radiogroup', { name: 'AI help' }).getByRole('radio', { name: 'Off' }).click()
   await expect(page.getByRole('tab', { name: 'Explain' })).toHaveCount(0)
-  await selectText(page.locator('article div[data-pid] [data-sid]').nth(6))
+  const sentence = page.locator('article div[data-pid] [data-sid]').nth(6)
+  await page.evaluate(() => window.getSelection()?.removeAllRanges())
+  await sentence.click()
   await expect(toolbar().getByRole('button', { name: 'Note' })).toBeVisible()
+  await expect(toolbar().getByRole('button', { name: 'Highlight' })).toBeVisible()
   await expect(toolbar().getByRole('button', { name: 'Explain' })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await panel.getByRole('radiogroup', { name: 'AI help' }).getByRole('radio', { name: 'On' }).click()
@@ -410,16 +427,14 @@ test('AI off hides AI actions; highlights and notes still work', async () => {
 
 // ---------------- M6: progress + memory ----------------
 
-test('progress: tick a section as read; label shows what is measured', async () => {
+test('reading status and section checkmarks stay separate', async () => {
   const outline = page.getByRole('navigation', { name: 'Paper outline' })
-  const label = outline.getByText(/^(Whole paper|Your goal) · /)
-  await expect(label).toBeVisible()
-  const before = await label.textContent()
+  await expect(outline.getByText('In progress', { exact: true })).toBeVisible()
+  await expect(outline.getByRole('progressbar')).toHaveCount(0)
   const row = outline.getByRole('listitem').filter({ hasText: '1 Introduction' }).first()
   await row.hover()
   await row.getByRole('button', { name: /Mark as read: Introduction/ }).click()
   await expect(row.getByLabel('read', { exact: true })).toBeVisible()
-  await expect(label).not.toHaveText(before ?? '')
   await row.hover()
   await row.getByRole('button', { name: /Mark as not read: Introduction/ }).click()
   await expect(row.getByLabel('read', { exact: true })).toHaveCount(0)
@@ -428,19 +443,21 @@ test('progress: tick a section as read; label shows what is measured', async () 
 test('memory: paper settings show what the AI remembers about this reading', async () => {
   await page.getByRole('button', { name: '⚙ Paper settings' }).click()
   const dialog = page.getByRole('dialog', { name: 'Settings for this paper' })
-  await dialog.getByRole('button', { name: 'Memory' }).click()
+  await dialog.getByRole('button', { name: /Advanced options/ }).click()
+  await dialog.getByRole('button', { name: 'Reading memory' }).click()
   await expect(dialog.getByLabel('Reading memory')).toHaveValue(/## Understood/)
   await dialog.getByRole('button', { name: 'Cancel' }).click()
 })
 
 // ---------------- M7: Review ----------------
 
-test('review: Mark as done → Review, a quiz round, sum up, notes, source link, reminder', async () => {
-  await expect(page.getByRole('button', { name: 'Done → Review' })).toHaveCount(0) // not in the header any more
+test('review: Mark complete → Review, a quiz round, sum up, notes, and source link', async () => {
+  await expect(page.getByRole('banner').getByRole('button', { name: /Mark complete.*Review/ })).toHaveCount(0)
   await expect(page.getByText('Finished reading?')).toHaveCount(1) // end-of-paper card
-  await page.getByRole('navigation', { name: 'Paper outline' }).getByRole('button', { name: 'Mark as done → Review' }).click()
+  await page.getByRole('navigation', { name: 'Paper outline' }).getByRole('button', { name: 'Mark complete → Review' }).click()
   await expect(page).toHaveURL(/\/review\?reading=\d+/)
   await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible()
+  await expect(page.getByText('Complete', { exact: true })).toBeVisible()
 
   // Quiz: 3 questions, answer one
   await page.getByRole('button', { name: 'Start 3 questions' }).click()
@@ -450,6 +467,9 @@ test('review: Mark as done → Review, a quiz round, sum up, notes, source link,
   await page.getByRole('button', { name: 'Check' }).click()
   await expect(page.getByText(/^(✓ Correct\.|✗ Not quite)/)).toBeVisible()
   await expect(page.getByText(/You'll see this again in/)).toBeVisible()
+  await page.getByRole('button', { name: 'Save question', exact: true }).click()
+  await page.getByRole('button', { name: 'End quiz' }).click()
+  await expect(page.getByRole('button', { name: /Revisit saved questions/ })).toBeEnabled()
 
   // Sum it up
   await page.getByRole('tab', { name: 'Sum it up' }).click()
@@ -457,14 +477,14 @@ test('review: Mark as done → Review, a quiz round, sum up, notes, source link,
   await page.getByRole('button', { name: 'Compare with AI' }).click()
   await expect(page.getByText('Key points')).toBeVisible({ timeout: 90_000 })
 
-  // Notes from the reader are listed; reminder
+  // Notes from the reader are listed.
   await expect(page.getByRole('heading', { name: 'My notes' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Go to text' }).first()).toBeVisible() // notes from the reader (text may have been refined by AI)
-  await page.getByRole('button', { name: 'Remind me in 3 days' }).click()
-  await expect(page.getByRole('status')).toHaveText('Reminder set for 3 days from now')
+  await expect(page.getByRole('button', { name: 'Remind me in 3 days' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Export notes' })).toHaveCount(0)
 
   // A source link opens the reader at that spot, highlighted
-  const source = page.getByRole('link', { name: /^Source: / }).first()
+  const source = page.getByRole('link', { name: /^Read relevant section:/ }).first()
   await source.click()
   await expect(page).toHaveURL(/\/read\/\d+\?ref=/)
   await expect(page.locator('article .pm-ref').first()).toBeVisible({ timeout: 30_000 })
@@ -473,6 +493,7 @@ test('review: Mark as done → Review, a quiz round, sum up, notes, source link,
 test('developer models page lists tasks', async () => {
   await page.goto('/dev/models')
   await expect(page.getByRole('heading', { name: 'Models (developer)' })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Last successful model' })).toBeVisible()
   await expect(page.getByRole('cell', { name: 'render_summarized' })).toBeVisible()
   await expect(page.getByRole('cell', { name: 'compute_plan' })).toBeVisible()
 })
@@ -480,6 +501,8 @@ test('developer models page lists tasks', async () => {
 test('library shows the paper; log out and back in', async () => {
   await page.getByRole('link', { name: 'Papermaxxing' }).click()
   await expect(page.getByRole('link', { name: /^Attention is all you need$/i })).toBeVisible()
+  await expect(page.getByText('Complete', { exact: true })).toBeVisible()
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
   await page.getByRole('button', { name: new RegExp(`${user} ▾`) }).click()
   await page.getByRole('menuitem', { name: 'Log out' }).click()
   await expect(page).toHaveURL(/\/login/)

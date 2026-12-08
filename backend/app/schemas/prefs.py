@@ -30,7 +30,6 @@ class AboutYou(_Model):
 class Goals(_Model):
     learn_topics: list[str] = Field(default_factory=list)
     default_goal: Literal["main_idea", "how_it_works", "ideas_for_my_work", "worth_reading", "full_paper"] = "main_idea"
-    reading_style: Literal["start_to_finish", "skim_then_key_parts", "jump_to_parts"] = "skim_then_key_parts"
 
 
 class Presentation(_Model):
@@ -44,7 +43,7 @@ class AIHelp(_Model):
     technical_depth: Literal["intuitive", "standard", "technical"] = "standard"
     explain_with: list[Literal["plain", "examples", "math"]] = Field(default_factory=lambda: ["plain"])
     explain_with_custom: str = ""
-    cite_external: bool = True
+    cite_external: bool = False
     # What a clicked reference in an AI answer highlights in the paper.
     citation_detail: Literal["sentence", "paragraph"] = "paragraph"
 

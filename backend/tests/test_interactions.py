@@ -196,3 +196,44 @@ def test_explain_a_whole_figure(client, reading, monkeypatch):
     assert events[-1][0] == "done"
     t = client.get(f"/api/threads/{events[0][1]['thread_id']}").json()
     assert t["anchor"]["kind"] == "figure" and t["anchor"]["figure_id"] == "fig-1"
+
+
+def test_web_sources_require_opt_in_and_are_saved(client, reading, monkeypatch):
+    from app.services.llm.providers.base import LLMResult
+
+    monkeypatch.setattr(get_settings(), "llm_fake", True)
+    calls = []
+    url = "https://www.nist.gov/example"
+
+    def reply(*args, tools, **kwargs):
+        calls.append(tools)
+        yield "done", LLMResult(text="Answer", data={"web": [{"url": url, "title": "NIST source"}]})
+
+    monkeypatch.setattr(llm.PROVIDERS["fake"], "stream", reply)
+    endpoint = f"/api/readings/{reading}/ask"
+    paper_only = parse_sse(client.post(endpoint, json={"question": "About the paper?"}).text)[-1][1]
+    assert paper_only["citations"]["web"] == []
+    assert paper_only["citations"]["web_status"] is None
+
+    question = "Are there any sources for this claim?"
+    events = parse_sse(client.post(endpoint, json={"question": question, "controls": {"external": True}}).text)
+    annotated = events[-1][1]["citations"]
+    assert annotated["web"] == [{"url": url, "title": "NIST source"}]
+    assert annotated["web_status"] == "cited"
+    thread = client.get(f"/api/threads/{events[0][1]['thread_id']}").json()
+    assert thread["messages"][-1]["citations"] == annotated
+    assert calls == [None, [{"type": "web_search", "query": question}]]
+
+
+def test_quick_actions_override_conflicting_depth_for_one_answer(client, reading, monkeypatch):
+    monkeypatch.setattr(get_settings(), "llm_fake", True)
+    start = client.post(f"/api/readings/{reading}/explain", json={"anchor": ANCHOR})
+    thread_id = parse_sse(start.text)[0][1]["thread_id"]
+    for shortcut, selected in [("simpler", "technical"), ("technical", "intuitive")]:
+        response = client.post(f"/api/threads/{thread_id}/messages", json={
+            "content": "", "variant": shortcut, "controls": {"depth": selected},
+        })
+        assert parse_sse(response.text)[-1][0] == "done"
+    messages = client.get(f"/api/threads/{thread_id}").json()["messages"]
+    assert messages[-3]["controls"]["depth"] == "intuitive"
+    assert messages[-1]["controls"]["depth"] == "technical"

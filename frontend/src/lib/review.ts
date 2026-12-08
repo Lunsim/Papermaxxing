@@ -62,14 +62,3 @@ export function useCompare(readingId: number) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['review', readingId] }),
   })
 }
-
-export function useRemind(readingId: number) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (days: number) => unwrap(api.POST('/api/readings/{reading_id}/reminders', { params: { path: { reading_id: readingId } }, body: { days } })),
-    onSuccess: (o) => {
-      qc.setQueryData(['review', readingId], o)
-      qc.invalidateQueries({ queryKey: ['review-due'] })
-    },
-  })
-}

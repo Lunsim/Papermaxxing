@@ -11,6 +11,5 @@ export const summaries = {
   presentation: (p: Preferences) => labelOf(PRESENTATION_OPTIONS, p.presentation.mode) + (p.presentation.mark_hard_words ? ' · hard words marked' : ''),
   ai: (p: Preferences) =>
     [labelOf(LENGTH_OPTIONS, p.ai.answer_length) + ' answers', p.ai.explain_with.map((x) => labelOf(EXPLAIN_OPTIONS, x)).join(', ')].join(' · '),
-  after: (p: Preferences) => [p.after_reading.quiz && 'Quiz', p.after_reading.reminders && 'Reminders'].filter(Boolean).join(' · ') || 'Off',
-  display: (p: Preferences) => `${p.display.theme} theme · ${p.display.show_progress ? `progress: ${p.display.progress_measure}` : 'progress hidden'}`,
+  display: (p: Preferences) => `${p.display.theme} theme`,
 }

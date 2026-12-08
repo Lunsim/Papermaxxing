@@ -26,7 +26,8 @@ router = APIRouter(prefix="/dev", tags=["dev"])
 
 class TaskModel(BaseModel):
     task: str
-    model: str  # provider/model actually used
+    model: str  # configured provider/model
+    last_used_model: str | None
     alias: str | None
     source: str  # "yaml" | "override" | "env"
     max_tokens: int
@@ -55,6 +56,11 @@ def models(_: User = Depends(current_user), db: Session = Depends(get_db)):
                    func.sum(LlmCall.output_tokens).label("out"), func.sum(LlmCall.cost_usd).label("cost")).group_by(LlmCall.task)
         )
     }
+    last_success_ids = select(func.max(LlmCall.id)).where(LlmCall.status == "ok").group_by(LlmCall.task)
+    last_used = {
+        row.task: f"{row.provider}/{row.model}"
+        for row in db.scalars(select(LlmCall).where(LlmCall.id.in_(last_success_ids)))
+    }
     import os
 
     tasks = []
@@ -63,7 +69,7 @@ def models(_: User = Depends(current_user), db: Session = Depends(get_db)):
         src = "env" if os.environ.get(f"PM_MODEL__{name.upper()}") else "override" if name in overrides else "yaml"
         s = stats.get(name)
         tasks.append(TaskModel(
-            task=name, model=f"{m.provider}/{m.model}", alias=m.alias, source=src, max_tokens=m.max_tokens, reasoning_effort=m.reasoning_effort,
+            task=name, model=f"{m.provider}/{m.model}", last_used_model=last_used.get(name), alias=m.alias, source=src, max_tokens=m.max_tokens, reasoning_effort=m.reasoning_effort,
             calls=s.n if s else 0, avg_latency_ms=round(s.lat) if s and s.lat else None, input_tokens=(s.inp or 0) if s else 0,
             output_tokens=(s.out or 0) if s else 0, cost_usd=s.cost if s else None,
         ))

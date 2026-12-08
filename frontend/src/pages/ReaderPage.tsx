@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, type SourceDoc } from '../api/client'
 import { PaperSettingsModal } from '../components/plan/PaperSettingsModal'
-import { ProgressBar } from '../components/ProgressBar'
 import { AiPanel, type PanelTab } from '../components/reader/AiPanel'
 import { NotePopover } from '../components/reader/NotePopover'
 import { ReaderCtx, type ReaderState } from '../components/reader/ReaderContext'
@@ -13,19 +12,23 @@ import { buildIndex, SourceCtx } from '../components/reader/SourceIndex'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { useReading, useSource } from '../lib/papers'
 import { usePrefs } from '../lib/prefs'
-import { ACTION_ICON, ACTION_LABEL, type PlanOut, usePlan } from '../lib/reading'
+import { ACTION_ICON, ACTION_LABEL, readingStatusLabel, type PlanOut, usePlan } from '../lib/reading'
 import { PRESENTATION_LABEL, type RenderOut, useActivateRender, useRender, useRerender } from '../lib/render'
 import { plainKey } from '../lib/shortcuts'
-import { useHighlights, type Anchor, type Controls } from '../lib/interactions'
+import { DEFAULT_ANSWER_CONTROLS, useHighlights, type Anchor, type AnswerSettings, type Controls } from '../lib/interactions'
 import { useStreamingThread } from '../lib/useStreamingThread'
 import { useMarkDone, useProgress, useTickGoal, useTickSection } from '../lib/progress'
 
 /**
  * Reader (PLAN.md §5.5), M1: Original mode only.
- * Left: sections · figures · progress. Centre: the paper. Right: AI panel (arrives M3–M4).
+ * Left: reading status, sections and figures. Centre: the paper. Right: AI panel.
  */
 export function ReaderPage() {
   const readingId = Number(useParams().readingId)
+  return <PaperReader key={readingId} readingId={readingId} />
+}
+
+function PaperReader({ readingId }: { readingId: number }) {
   const [searchParams] = useSearchParams()
   const initialRef = searchParams.get('ref') // from Review / search: a source or a note's 'Go to text'
   const initialThread = searchParams.get('thread') ? Number(searchParams.get('thread')) : null // from search
@@ -38,7 +41,12 @@ export function ReaderPage() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const markDone = useMarkDone(readingId)
   const navigate = useNavigate()
-  const finish = () => markDone.mutate(undefined, { onSettled: () => navigate(`/review?reading=${readingId}`) })
+  const complete = reading?.status === 'done'
+  const finish = () => {
+    const openReview = () => navigate(`/review?reading=${readingId}`)
+    if (complete) openReview()
+    else if (!markDone.isPending) markDone.mutate(undefined, { onSuccess: openReview })
+  }
   // When the reader leaves, let the server update memory if a few things happened.
   useEffect(() => {
     const url = `/api/readings/${readingId}/session-end`
@@ -55,17 +63,23 @@ export function ReaderPage() {
   const paperRef = useRef<HTMLDivElement>(null)
   const { data: highlights } = useHighlights(readingId)
   const highlighted = useMemo(() => new Set((highlights ?? []).flatMap((h) => h.anchor.sentence_ids)), [highlights])
-  const [aiOn, setAiOnState] = useState(() => localStorage.getItem(`pm-ai-${readingId}`) !== 'off')
-  const setAiOn = (v: boolean) => {
-    localStorage.setItem(`pm-ai-${readingId}`, v ? 'on' : 'off')
-    setAiOnState(v)
-  }
+  const [aiOverride, setAiOverride] = useState(() => localStorage.getItem(`pm-ai-${readingId}`))
+  const aiOn = aiOverride ? aiOverride === 'on' : !!prefs && prefs.data.ai.mode !== 'never'
   const [tab, setTab] = useState<PanelTab>(initialThread ? 'ask' : 'explain')
   const [askAnchor, setAskAnchor] = useState<Anchor | null>(null)
   const [noteAnchor, setNoteAnchor] = useState<Anchor | null>(null)
-  const [controls, setControls] = useState<Controls>({ length: null, depth: null, style: null, style_custom: null, external: null })
+  const [controls, setControls] = useState<Controls>(DEFAULT_ANSWER_CONTROLS)
   const explain = useStreamingThread(readingId)
   const ask = useStreamingThread(readingId)
+  const setAiOn = (on: boolean) => {
+    if (!on) {
+      explain.stop()
+      ask.stop()
+    }
+    const value = on ? 'on' : 'off'
+    localStorage.setItem(`pm-ai-${readingId}`, value)
+    setAiOverride(value)
+  }
   const [openedThread, setOpenedThread] = useState<number | null>(null)
   if (initialThread && openedThread !== initialThread) {
     setOpenedThread(initialThread)
@@ -136,7 +150,11 @@ export function ReaderPage() {
   if (sourceError) return <Centered>This paper is still being processed. <Link to={`/add?paper=${reading.paper.id}`} className="link">See progress</Link></Centered>
 
   const s = reading.settings
-  const canExpand = (prefs?.data.ai.mode ?? 'mark_words') !== 'never'
+  const defaults: AnswerSettings = {
+    length: (!s.use_my_preferences ? s.overrides.answer_length : null) ?? prefs?.data.ai.answer_length ?? 'short',
+    depth: prefs?.data.ai.technical_depth ?? 'standard',
+    external: false,
+  }
 
   return (
     <div className="flex h-screen flex-col">
@@ -164,7 +182,7 @@ export function ReaderPage() {
         <SourceCtx.Provider value={index}>
           <ReaderCtx.Provider value={readerState}>
             <div className="flex min-h-0 flex-1">
-              <LeftRail source={source} current={current} readingId={readingId} plan={plan ?? null} measure={s.progress_measure} done={reading.status === 'done'} onDone={finish} />
+              <LeftRail source={source} current={current} readingId={readingId} plan={plan ?? null} status={reading.status} onDone={finish} />
               <div ref={paperRef} className="flex min-w-0 flex-1">
                 <RenderedPaper
                   render={render}
@@ -172,7 +190,8 @@ export function ReaderPage() {
                   initialSentence={reading.last_position?.sentence_id ?? null}
                   initialRef={initialRef}
                   onDone={finish}
-                  canExpand={canExpand && aiOn}
+                  complete={complete}
+                  canExpand={aiOn}
                   onCurrentSection={setCurrent}
                 />
               </div>
@@ -186,6 +205,7 @@ export function ReaderPage() {
                 aiOn={aiOn}
                 setAiOn={setAiOn}
                 controls={controls}
+                defaults={defaults}
                 setControls={setControls}
               />
             </div>
@@ -236,16 +256,14 @@ function LeftRail({
   current,
   readingId,
   plan,
-  measure,
-  done,
+  status,
   onDone,
 }: {
   source: SourceDoc
   current: string | null
   readingId: number
   plan: PlanOut | null
-  measure: string
-  done: boolean
+  status: string
   onDone: () => void
 }) {
   const sections = source.sections.filter((s) => s.id !== 'sec-front')
@@ -259,6 +277,7 @@ function LeftRail({
 
   return (
     <nav className="w-60 shrink-0 overflow-y-auto border-r border-line px-5 py-5 text-sm" aria-label="Paper outline">
+      <p className="mb-4 hint">Reading status <span className="ml-1 font-medium text-fg">{readingStatusLabel(status)}</span></p>
       <h3 className="label mb-2">Sections</h3>
       <ul>
         {sections.map((s) => {
@@ -319,32 +338,25 @@ function LeftRail({
           </ul>
         </>
       )}
-      {measure !== 'hidden' && progress && (
+      {!!progress?.goal_items.length && (
         <>
           <hr className="my-4 border-line-soft" />
-          <p className="mb-1 hint">Progress</p>
-          <ProgressBar value={progress.value} width="w-36" />
-          <p className="mt-1 text-xs">{progress.label}</p>
-          {measure === 'goal' && progress.goal_items.length > 0 && (
-            <div className="mt-3">
-              <p className="mb-1 hint">Your goal — tick what you can do now</p>
-              <ul className="space-y-1 text-xs">
-                {progress.goal_items.map((g, i) => (
-                  <li key={g.text}>
-                    <label className="flex cursor-pointer items-start gap-1.5">
-                      <input type="checkbox" className="mt-0.5 accent-[var(--fg)]" checked={g.done} onChange={(e) => tickGoal.mutate({ index: i, done: e.target.checked })} />
-                      <span className={g.done ? 'text-muted line-through' : ''}>{g.text}</span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <h3 className="label mb-2">Reading goals</h3>
+          <ul className="space-y-1 text-xs">
+            {progress.goal_items.map((g, i) => (
+              <li key={g.text}>
+                <label className="flex cursor-pointer items-start gap-1.5">
+                  <input type="checkbox" className="mt-0.5 accent-[var(--fg)]" checked={g.done} onChange={(e) => tickGoal.mutate({ index: i, done: e.target.checked })} />
+                  <span className={g.done ? 'text-muted line-through' : ''}>{g.text}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
         </>
       )}
       <hr className="my-4 border-line-soft" />
       <button className="btn btn-sm w-full" onClick={onDone}>
-        {done ? 'Go to Review →' : 'Mark as done → Review'}
+        {status === 'done' ? 'Go to Review →' : 'Mark complete → Review'}
       </button>
     </nav>
   )

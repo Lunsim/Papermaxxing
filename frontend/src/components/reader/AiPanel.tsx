@@ -4,7 +4,9 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import {
+  DEFAULT_ANSWER_CONTROLS,
   NOTE_LABELS,
+  answerSettingsSummary,
   NOTE_LABEL_TEXT,
   refineNote,
   sendFeedback,
@@ -17,6 +19,7 @@ import {
   useThreads,
   useUpdateNote,
   type Anchor,
+  type AnswerSettings,
   type Controls,
   type Message,
   type Note,
@@ -27,6 +30,7 @@ import type { useStreamingThread } from '../../lib/useStreamingThread'
 import { ChipSelect, Segmented } from '../ui/controls'
 import { Answer } from './Answer'
 import { FigureRegionOutline } from './FigureRegionDialog'
+import { MathText } from './MathText'
 import { useReader } from './ReaderContext'
 import { goToAnchor, showReference, useSourceIndex } from './SourceIndex'
 
@@ -43,6 +47,7 @@ type Props = {
   aiOn: boolean
   setAiOn: (v: boolean) => void
   controls: Controls
+  defaults: AnswerSettings
   setControls: (c: Controls) => void
 }
 
@@ -103,16 +108,41 @@ export function AiPanel(p: Props) {
 
 // ---------------------------------------------------------------- controls
 
-function ControlsRow({ value, onChange, compact }: { value: Controls; onChange: (c: Controls) => void; compact?: boolean }) {
+function effectiveControls(value: Controls, defaults: AnswerSettings): AnswerSettings {
+  return {
+    length: value.length ?? defaults.length,
+    depth: value.depth ?? defaults.depth,
+    external: value.external ?? defaults.external,
+  }
+}
+
+function savedSettings(message: Message | undefined): AnswerSettings | null {
+  const { length, depth, external } = message?.controls ?? {}
+  if ((length === 'short' || length === 'medium' || length === 'long') &&
+      (depth === 'intuitive' || depth === 'standard' || depth === 'technical') && typeof external === 'boolean') {
+    return { length, depth, external }
+  }
+  return null
+}
+
+function ControlsRow({ value, defaults, onChange, compact, locked }: {
+  value: Controls
+  defaults: AnswerSettings
+  onChange: (c: Controls) => void
+  compact?: boolean
+  locked?: boolean
+}) {
   const [open, setOpen] = useState(!compact)
+  const selected = effectiveControls(value, defaults)
+  const hasOverrides = value.length != null || value.depth != null || value.external != null
   if (!open)
     return (
       <button className="mb-2 hint link" onClick={() => setOpen(true)}>
-        Answer settings ▸
+        Answer settings ▸ <span className="ml-1">{answerSettingsSummary(selected)}</span>
       </button>
     )
   return (
-    <div className="mb-3 space-y-1.5 border border-line-soft p-2 text-xs">
+    <fieldset disabled={locked} className="mb-3 min-w-0 space-y-1.5 border border-line-soft p-2 text-xs">
       <div className="flex items-center gap-2">
         <span className="w-12 text-muted">Length</span>
         <Segmented
@@ -123,7 +153,7 @@ function ControlsRow({ value, onChange, compact }: { value: Controls; onChange: 
             { value: 'medium', label: 'Medium' },
             { value: 'long', label: 'Long' },
           ]}
-          value={value.length ?? null}
+          value={selected.length}
           onChange={(length) => onChange({ ...value, length })}
         />
       </div>
@@ -137,7 +167,7 @@ function ControlsRow({ value, onChange, compact }: { value: Controls; onChange: 
             { value: 'standard', label: 'Standard' },
             { value: 'technical', label: 'Technical' },
           ]}
-          value={value.depth ?? null}
+          value={selected.depth}
           onChange={(depth) => onChange({ ...value, depth })}
         />
       </div>
@@ -150,17 +180,21 @@ function ControlsRow({ value, onChange, compact }: { value: Controls; onChange: 
             { value: 'paper', label: 'Paper only' },
             { value: 'web', label: '+ Web' },
           ]}
-          value={value.external == null ? null : value.external ? 'web' : 'paper'}
+          value={selected.external ? 'web' : 'paper'}
           onChange={(v) => onChange({ ...value, external: v === 'web' })}
         />
       </div>
-      <p className="text-muted">Unset = your preferences. Applies to the next answer.</p>
-      {compact && (
-        <button className="hint link" onClick={() => setOpen(false)}>
-          Hide
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button className="hint link" disabled={!hasOverrides} onClick={() => onChange(DEFAULT_ANSWER_CONTROLS)}>
+          Use my defaults
         </button>
-      )}
-    </div>
+        {compact && (
+          <button className="hint link" onClick={() => setOpen(false)}>
+            Hide
+          </button>
+        )}
+      </div>
+    </fieldset>
   )
 }
 
@@ -169,11 +203,13 @@ function ControlsRow({ value, onChange, compact }: { value: Controls; onChange: 
 function MessageList({ messages, live, anchorFallback, showUser }: { messages: Message[]; live: Stream['live']; anchorFallback: Anchor | null; showUser: boolean }) {
   const reader = useReader()
   const addNote = useAddNote(reader.readingId)
+  const { data: ai } = useAiStatus()
   const [voted, setVoted] = useState<Record<number, string>>({})
   return (
     <div className="space-y-3">
-      {messages.map((m) =>
-        m.role === 'user' ? (
+      {messages.map((m) => {
+        const settings = savedSettings(m)
+        return m.role === 'user' ? (
           showUser && (
             <div key={m.id} className="border border-line px-3 py-2 text-sm">
               <b>You:</b> {m.content}
@@ -181,12 +217,15 @@ function MessageList({ messages, live, anchorFallback, showUser }: { messages: M
           )
         ) : (
           <div key={m.id} className="border border-line px-3 py-2.5">
-            {m.status === 'error' ? <p className="text-danger">{m.content || 'Something went wrong.'}</p> : <Answer text={m.content} />}
+            {m.status === 'done' && settings && (
+              <p className="mb-1 hint" aria-label="Settings used for this answer">{answerSettingsSummary(settings)}</p>
+            )}
+            {m.status === 'error' ? <p className="text-danger">{m.content || 'Something went wrong.'}</p> : <Answer text={m.content} citations={m.citations} />}
             {m.status === 'aborted' && <p className="hint">(stopped)</p>}
             {m.status === 'done' && (
               <div className="mt-1 flex items-center gap-2 border-t border-line-soft pt-1.5 text-xs">
-                <span className="text-muted">Helpful to you?</span>
-                {(['helpful', 'not_helpful'] as const).map((v) => (
+                {ai?.study_feedback && <span className="text-muted">Helpful to you?</span>}
+                {ai?.study_feedback && (['helpful', 'not_helpful'] as const).map((v) => (
                   <button
                     key={v}
                     aria-pressed={voted[m.id] === v}
@@ -204,7 +243,7 @@ function MessageList({ messages, live, anchorFallback, showUser }: { messages: M
                   className="ml-auto link"
                   onClick={() =>
                     addNote.mutate(
-                      { anchor: anchorFallback, label: 'from_ai', body: m.content.replace(/\s*\[S\d{4}(?:\s*,\s*S\d{4})*\]/g, ''), origin: 'ai' },
+                      { anchor: anchorFallback, label: 'key_idea', body: m.content.replace(/\s*\[S\d{4}(?:\s*,\s*S\d{4})*\]/g, ''), origin: 'ai' },
                       { onSuccess: () => toast('Saved to notes') },
                     )
                   }
@@ -214,8 +253,8 @@ function MessageList({ messages, live, anchorFallback, showUser }: { messages: M
               </div>
             )}
           </div>
-        ),
-      )}
+        )
+      })}
       {live && (
         <div className="border border-line px-3 py-2.5" aria-live="polite">
           {live.error ? (
@@ -255,7 +294,7 @@ function AnchorQuote({ anchor, label }: { anchor: Anchor; label: string }) {
         </div>
       ) : (
         <blockquote className="my-1 border-l-2 border-line pl-3 text-sm italic text-muted">
-          “{anchor.term ?? (anchor.quote.length > 220 ? anchor.quote.slice(0, 220) + '…' : anchor.quote)}”
+          “<MathText text={anchor.term ?? anchor.quote} limit={220} />”
         </blockquote>
       )}
     </>
@@ -264,28 +303,32 @@ function AnchorQuote({ anchor, label }: { anchor: Anchor; label: string }) {
 
 // ---------------------------------------------------------------- Explain
 
-function ExplainTab({ explain, controls, setControls, setTab, ask }: Props) {
+function ExplainTab({ explain, controls, defaults, setControls, setTab, ask }: Props) {
   const reader = useReader()
   const { data: thread } = useThread(explain.threadId)
   const [followUp, setFollowUp] = useState('')
   const anchor = (thread?.anchor ?? null) as Anchor | null
 
-  if (!explain.threadId && !explain.live) {
-    return <div className="border border-dashed border-line p-4 hint">Select text in the paper and choose <b>Explain</b>, or click an underlined word. AI only helps when you ask.</div>
-  }
-  const send = (variant: 'simpler' | 'example' | 'technical' | 'rerun', c: Controls = controls) =>
-    explain.threadId && explain.start(`/api/threads/${explain.threadId}/messages`, { content: '', variant, controls: c })
+  const latestAnswer = thread?.messages.filter((m) => m.role === 'assistant' && m.status === 'done').at(-1)
+  const applied = savedSettings(latestAnswer)
+  const selected = effectiveControls(controls, defaults)
+  const settingsChanged = applied != null &&
+    (applied.length !== selected.length || applied.depth !== selected.depth || applied.external !== selected.external)
+
+  const send = (variant: 'simpler' | 'example' | 'technical' | 'rerun') =>
+    explain.threadId && explain.start(`/api/threads/${explain.threadId}/messages`, { content: '', variant, controls })
 
   return (
     <>
       {anchor && <AnchorQuote anchor={anchor} label="You selected:" />}
-      <ControlsRow
-        value={controls}
-        onChange={(c) => {
-          setControls(c)
-          send('rerun', c)
-        }}
-      />
+      <ControlsRow value={controls} defaults={defaults} onChange={setControls} locked={explain.busy} />
+      {explain.threadId ? (
+        <button className="btn btn-sm mb-3" disabled={explain.busy || !(settingsChanged || !applied || explain.live?.error)} onClick={() => send('rerun')}>
+          Regenerate
+        </button>
+      ) : !explain.live && (
+        <p className="mb-3 hint">Select text and choose <b>Explain</b> to use these settings.</p>
+      )}
       <MessageList messages={(thread?.messages ?? []).filter((m) => m.role === 'assistant')} live={explain.live} anchorFallback={anchor} showUser={false} />
       {thread && !explain.busy && (
         <>
@@ -305,7 +348,7 @@ function ExplainTab({ explain, controls, setControls, setTab, ask }: Props) {
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              if (!followUp.trim() || !explain.threadId) return
+              if (!followUp.trim() || !explain.threadId || explain.busy) return
               // Continue the same conversation in the Ask tab.
               ask.setThreadId(explain.threadId)
               ask.start(`/api/threads/${explain.threadId}/messages`, { content: followUp.trim(), controls })
@@ -328,7 +371,7 @@ function ExplainTab({ explain, controls, setControls, setTab, ask }: Props) {
 
 // ---------------------------------------------------------------- Ask
 
-function AskTab({ ask, askAnchor, setAskAnchor, controls, setControls }: Props) {
+function AskTab({ ask, askAnchor, setAskAnchor, controls, defaults, setControls }: Props) {
   const reader = useReader()
   const { data: threads } = useThreads(reader.readingId)
   const { data: thread } = useThread(ask.threadId)
@@ -394,7 +437,7 @@ function AskTab({ ask, askAnchor, setAskAnchor, controls, setControls }: Props) 
         <div className="mt-2 border border-dashed border-line p-3 hint">No conversations yet. Ask anything about the paper, or select text and choose Ask.</div>
       )}
       <div className="mt-3">
-        <ControlsRow value={controls} onChange={setControls} compact />
+        <ControlsRow value={controls} defaults={defaults} onChange={setControls} compact />
         <textarea
           ref={question}
           className="input h-20"
@@ -430,16 +473,18 @@ function NotesTab() {
   const reader = useReader()
   const { data: notes } = useNotes(reader.readingId)
   const [filter, setFilter] = useState<'all' | 'key_idea' | 'question' | 'method' | 'from_ai'>('all')
-  const questions = useQuestionsFromNotes(reader.readingId)
-  const shown = (notes ?? []).filter((n) => filter === 'all' || n.label === filter)
+  const shown = (notes ?? []).filter((note) => {
+    if (filter === 'all') return true
+    if (filter === 'from_ai') return note.origin === 'ai' || note.label === 'from_ai'
+    return (note.label === 'from_ai' ? 'key_idea' : note.label) === filter
+  })
 
   return (
     <>
-      <div className="mb-3 overflow-x-auto">
-        <Segmented
+      <div className="mb-3">
+        <ChipSelect
           label="Filter notes"
-          size="sm"
-          options={[{ value: 'all' as const, label: 'All' }, ...NOTE_LABELS.map((l) => ({ value: l.value, label: l.label })), { value: 'from_ai' as const, label: 'From AI' }]}
+          options={[{ value: 'all', label: 'All' }, ...NOTE_LABELS, { value: 'from_ai', label: 'Saved from AI' }]}
           value={filter}
           onChange={setFilter}
         />
@@ -453,25 +498,6 @@ function NotesTab() {
       <p className="mt-4 hint">
         How to: select text → <b>Highlight</b> or <b>Note</b>. Notes also show in Review.
       </p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <a className="btn btn-sm" href={`/api/readings/${reader.readingId}/notes/export.md`}>
-          Export notes
-        </a>
-        {reader.aiOn && !!notes?.length && (
-          <button
-            className="btn btn-sm"
-            disabled={questions.isPending}
-            onClick={() =>
-              questions.mutate(null, {
-                onSuccess: (r) => toast(r.created ? `${r.created} review questions added (see Review)` : 'No questions could be made from these notes'),
-                onError: (e) => toast((e as Error).message),
-              })
-            }
-          >
-            {questions.isPending ? 'Making questions…' : 'Make review questions'}
-          </button>
-        )}
-      </div>
     </>
   )
 }
@@ -509,7 +535,9 @@ function NoteCard({ note }: { note: Note }) {
         <p className="flex-1 hint">
           {where && `${where} · `}
           {NOTE_LABEL_TEXT[note.label] ?? note.label}
-          {note.origin === 'ai' && ' · Saved from AI'}
+          {(note.origin === 'ai' || note.label === 'from_ai') && (
+            <span className="ml-1.5 inline-block rounded bg-surface px-1.5 py-0.5">Saved from AI</span>
+          )}
         </p>
         <div className="relative">
           <button className="px-1 text-muted hover:text-fg" aria-label="Note actions" onClick={() => setMenu(!menu)}>
@@ -529,6 +557,7 @@ function NoteCard({ note }: { note: Note }) {
                 <button
                   role="menuitem"
                   className="block w-full px-3 py-1.5 text-left hover:bg-surface"
+                  disabled={questions.isPending}
                   onClick={() => {
                     setMenu(false)
                     questions.mutate([note.id], { onSuccess: (r) => toast(`${r.created} review questions added`), onError: (e) => toast((e as Error).message) })
@@ -541,7 +570,7 @@ function NoteCard({ note }: { note: Note }) {
                 <ChipSelect
                   label="Change label"
                   options={[...NOTE_LABELS]}
-                  value={note.label as 'key_idea'}
+                  value={NOTE_LABELS.find(({ value }) => value === note.label)?.value ?? 'key_idea'}
                   onChange={(label) => (update.mutate({ id: note.id, label }), setMenu(false))}
                 />
               </div>
@@ -552,7 +581,7 @@ function NoteCard({ note }: { note: Note }) {
           )}
         </div>
       </div>
-      {a?.quote && <blockquote className="mb-1 border-l-2 border-line pl-2 italic text-muted">“{a.quote.length > 160 ? a.quote.slice(0, 160) + '…' : a.quote}”</blockquote>}
+      {a?.quote && <blockquote className="mb-1 border-l-2 border-line pl-2 italic text-muted">“<MathText text={a.quote} limit={160} />”</blockquote>}
       {editing ? (
         <>
           <textarea className="input h-20" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus aria-label="Edit note" />

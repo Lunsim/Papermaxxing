@@ -27,10 +27,10 @@ Inputs: Figma prototype (12 screens: Library, Preferences ×2, Add paper, Reader
 
 | Screen (Figma) | Keep | Change from update plan |
 |---|---|---|
-| Library | List of papers, progress, Continue/Review/Start, search | Progress shows its label (`Goal 2/4` vs `Paper 60%`), can be hidden. Add "Conversations" count. ("You might like" recommendations: removed; see §12.1.) |
-| Preferences | About you, known topics (New/Some/Expert), goals, reading style, **presentation (Original / AI-expanded / AI-summarized)**, when AI helps, answer length, explain-with (Plain words / Examples / Other…), after-reading. (Language dropdown: removed; English only, see §12.2.) | **Collapsible sections**, each with a "What this changes" line and a **live preview**. **Detailed topic picker** (hierarchical, searchable). **Theme: Light / Dark / System.** "What Papermaxxing remembers about you" (memory viewer). |
+| Library | List of papers, reading status, Continue/Review/Start, search | Show Unread, In progress, or Complete. Add "Conversations" count. ("You might like" recommendations: removed; see §12.1.) |
+| Preferences | About you, known topics (New/Some/Expert), goals, **presentation (Original / AI-expanded / AI-summarized)**, when AI helps, answer length, explain-with (Plain words / Examples / Other…), after-reading. (Language dropdown: removed; English only, see §12.2.) | **Collapsible sections**, each with a "What this changes" line and a **live preview**. **Detailed topic picker** (hierarchical, searchable). **Theme: Light / Dark / System.** "What Papermaxxing remembers about you" (memory viewer). |
 | Add paper | Upload / arXiv / DOI, per-paper goal, familiarity + **✦ Ask Me**, time, "anything to find out", AI settings with "use my preferences", reading plan panel, "Good to know first" | Show the **TLDR together with the abstract** first; repeat the TLDR at the top of the plan panel. **Custom goal** option. **Goal-fit warning**. **Editable plan** (read/skim/skip/optional, reorder, time). **Preview** of the paper in the chosen presentation. |
-| Reader | 3 columns: Sections/Figures/Progress · paper · AI panel (Explain/Ask/Notes, AI on/off). Selection toolbar (Highlight / Note / Explain / Ask). Dashed hard words → Definition popover (👍/👎, Ask AI, Save to notes). Figure crop → Ask with the image. Expand icon on AI answer. Paper settings modal. | **Length + depth controls inside** Explain/Ask. **Citations**: paper (`§3.2 ¶1 ↗`) **and external** (`[1] ↗`). **Conversation history** (thread list, resume). Notes: **Refine with AI**, **Make review questions**. Definition feedback label: "Was this explanation helpful *to you*?". **"Show original" expands the source sentences inline** (no PDF viewer). Progress bar: choose measure, label it, hide it. |
+| Reader | 3 columns: Sections/Figures/Reading status · paper · AI panel (Explain/Ask/Notes, AI on/off). Selection toolbar (Highlight / Note / Explain / Ask). Dashed hard words → Definition popover (👍/👎, Ask AI, Save to notes). Figure crop → Ask with the image. Expand icon on AI answer. Paper settings modal. | **Length + depth controls inside** Explain/Ask. **Citations**: paper (`§3.2 ¶1 ↗`) **and external** (`[1] ↗`). **Conversation history** (thread list, resume). Notes: **Refine with AI**, **Make review questions**. Definition feedback label: "Was this explanation helpful *to you*?". **"Show original" expands the source sentences inline** (no PDF viewer). |
 | Review | Paper picker, Sum up, Quiz, My notes, Concepts, Export, Remind | **Split Sum Up and Quiz** into separate tabs/collapsibles, each with a one-line purpose. **Scope picker**: whole paper / a section / a concept / my reading goal. Smaller activities (3 questions per round). Questions generated from notes show here. |
 
 ---
@@ -160,12 +160,12 @@ If a selection happens in an AI-written block, the frontend sends `block_id` + t
 | Group | Field | Affects rendering? | Affects interactions? |
 |---|---|---|---|
 | About you | role, field, known_topics[{topic_id, level}] | ✓ | ✓ |
-| Goals | learn_topics[], default_goal, reading_style | ✓ (plan) | ✓ |
+| Goals | learn_topics[], default_goal | ✓ (plan) | ✓ |
 | Presentation | presentation: original / expanded / summarized, mark_hard_words | ✓ | – |
 | AI help | ai_mode: on_request / mark_words / never | ✓ (term marks) | ✓ |
 | AI answers | answer_length, explain_with[] (+ custom "Other"), technical_depth, cite_external | – | ✓ |
 | After reading | quiz, reminders | – | review |
-| Display | theme, font_size, show_progress, progress_measure | – | – |
+| Display | theme, font_size | – | – |
 
 **Reading settings** (per Reading): goal (preset or custom text), familiarity, time_budget, find_out (optional question), `use_my_preferences: bool` plus overrides for any render-affecting field. The effective settings are always `resolve(user_prefs@version, reading.overrides)`. The resolved snapshot is stored on each render version so we know exactly what produced it.
 
@@ -291,7 +291,6 @@ Interactions:
   - "Regenerate plan" and "Reset" buttons. An edited plan gets `edited_by_user = true` and is not overwritten by later recomputes unless the user confirms.
 - "Good to know first" concept chips. Click one → definition popover (same component as the reader).
 - **Preview tab**: "How this paper will read" shows the **abstract rendered** in the chosen presentation, side by side with the original. This demonstrates the effect of the settings on *this* paper.
-- **Progress measure** choice: "Track: my goal / the whole paper / don't show".
 
 **Start reading →**
 - Creates the render version and kicks off block generation, prioritized by plan order (first ★ section first).
@@ -362,7 +361,7 @@ Layout (as in Figma): **left** Sections · Figures · Progress · Tip; **centre*
 
 **Left rail**
 - Sections with plan markers (★ ○ – ◐) and ✓ when read. The current section is bold (scroll-spy).
-- Figures list. Progress bar with an explicit label ("Goal: 2 of 4 done" or "Paper: 60% read"). The ⋯ menu offers switch measure / hide.
+- Figures list, reading status, and the reading goal checklist.
 - Goal checklist (collapsible): goal items auto-tick, and the user can tick manually.
 
 **Paper settings modal** (Figma)
@@ -607,7 +606,7 @@ llm_calls(
 ### 6.5 Generation (`services/generation`)
 
 **`compute_plan(reading_id, settings) → Plan`** (main model, structured)
-- Input: TLDR + abstract, digest (section summaries + minutes), goal (+ custom text), familiarity, time budget, find_out, reading style.
+- Input: TLDR + abstract, digest (section summaries + minutes), goal (+ custom text), familiarity, time budget, find_out.
 - Output:
 ```jsonc
 { "items": [{ "section_id": "sec-3", "action": "read|skim|optional|skip",
@@ -703,9 +702,8 @@ Implementation:
 ### 6.8 Progress (`services/progress`)
 - The client reports viewport visibility per section (IntersectionObserver + dwell time). Calls are batched to `POST /readings/{id}/progress` every 15 s.
 - `section_state`: `seen` after 5 s visible, `read` after dwell ≥ 40% of the estimated minutes or manual ✓.
-- **Full-paper progress** = words in read sections ÷ total words.
-- **Goal progress** = done `goal_items` ÷ total. A goal item auto-completes when its linked sections are read *and*, if quiz is on, a related quiz item was answered. It can also be ticked manually.
-- The label is always shown with the bar ("Goal 2/4" / "Paper 60%"). The preference `show_progress` hides it everywhere (Library + Reader).
+- Library, Reader, and Review show the reading status. It starts at **Unread**, becomes **In progress** when the app records reading activity, and becomes **Complete** when the reader marks the paper complete.
+- Section checkmarks and the manually checked goal items remain available in the outline.
 
 ### 6.9 Review and scheduling (`services/review`)
 - Quiz pool per reading. Generated lazily per scope when the Review tab opens (3 at a time), plus notes-derived items.

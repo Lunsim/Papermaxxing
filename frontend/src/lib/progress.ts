@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '../api/client'
+import type { Reading } from '../api/client'
 import type { components } from '../api/schema'
 import { keys } from './papers'
 
@@ -19,6 +20,10 @@ export function reportVisibility(readingId: number, visible: Record<string, numb
   return unwrap(api.POST('/api/readings/{reading_id}/progress', { params: { path: { reading_id: readingId } }, body: { visible } })).then((p) => {
     if ((lastTick.get(readingId) ?? 0) >= startedAt) qc.invalidateQueries({ queryKey: progressKey(readingId) })
     else qc.setQueryData(progressKey(readingId), p)
+    if (qc.getQueryData<Reading>(keys.reading(readingId))?.status === 'not_started') {
+      qc.invalidateQueries({ queryKey: keys.reading(readingId) })
+      qc.invalidateQueries({ queryKey: keys.readings })
+    }
     return p
   })
 }

@@ -3796,7 +3796,7 @@
           "cite_external": {
             "type": "boolean",
             "title": "Cite External",
-            "default": true
+            "default": false
           },
           "citation_detail": {
             "type": "string",
@@ -3863,7 +3863,7 @@
           "cite_external": {
             "type": "boolean",
             "title": "Cite External",
-            "default": true
+            "default": false
           },
           "citation_detail": {
             "type": "string",
@@ -5200,16 +5200,6 @@
             ],
             "title": "Default Goal",
             "default": "main_idea"
-          },
-          "reading_style": {
-            "type": "string",
-            "enum": [
-              "start_to_finish",
-              "skim_then_key_parts",
-              "jump_to_parts"
-            ],
-            "title": "Reading Style",
-            "default": "skim_then_key_parts"
           }
         },
         "type": "object",
@@ -5235,23 +5225,12 @@
             ],
             "title": "Default Goal",
             "default": "main_idea"
-          },
-          "reading_style": {
-            "type": "string",
-            "enum": [
-              "start_to_finish",
-              "skim_then_key_parts",
-              "jump_to_parts"
-            ],
-            "title": "Reading Style",
-            "default": "skim_then_key_parts"
           }
         },
         "type": "object",
         "required": [
           "learn_topics",
-          "default_goal",
-          "reading_style"
+          "default_goal"
         ],
         "title": "Goals"
       },
@@ -5499,9 +5478,7 @@
             "title": "Content"
           },
           "citations": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Citations"
+            "$ref": "#/components/schemas/ReplyCitations"
           },
           "controls": {
             "additionalProperties": true,
@@ -7434,6 +7411,48 @@
         ],
         "title": "RenderSection"
       },
+      "ReplyCitations": {
+        "properties": {
+          "paper": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paper"
+          },
+          "web": {
+            "items": {
+              "$ref": "#/components/schemas/WebSource"
+            },
+            "type": "array",
+            "title": "Web"
+          },
+          "web_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cited",
+                  "results",
+                  "empty",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Web Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "paper",
+          "web",
+          "web_status"
+        ],
+        "title": "ReplyCitations"
+      },
       "ReviewOverview": {
         "properties": {
           "reading_id": {
@@ -7908,6 +7927,17 @@
             "type": "string",
             "title": "Model"
           },
+          "last_used_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used Model"
+          },
           "alias": {
             "anyOf": [
               {
@@ -7977,6 +8007,7 @@
         "required": [
           "task",
           "model",
+          "last_used_model",
           "alias",
           "source",
           "max_tokens",
@@ -8398,6 +8429,24 @@
           "visible"
         ],
         "title": "Visibility"
+      },
+      "WebSource": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "url"
+        ],
+        "title": "WebSource"
       }
     }
   }

@@ -50,7 +50,7 @@ export function useAiStatus() {
   return useQuery({
     queryKey: keys.aiStatus,
     staleTime: 60_000,
-    queryFn: () => unwrap(api.GET('/api/ai/status')) as Promise<{ enabled: boolean; reason?: string }>,
+    queryFn: () => unwrap(api.GET('/api/ai/status')) as Promise<{ enabled: boolean; reason?: string; dev_mode: boolean; study_feedback: boolean }>,
   })
 }
 

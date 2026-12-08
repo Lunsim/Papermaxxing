@@ -77,7 +77,7 @@ class OpenAIProvider:
         if reasoning_effort:
             kwargs["reasoning"] = {"effort": reasoning_effort}
         if tools:
-            kwargs["tools"] = tools
+            kwargs["tools"] = [{k: v for k, v in tool.items() if k != "query"} for tool in tools]
         try:
             with self.client.responses.stream(**kwargs) as s:
                 text = ""

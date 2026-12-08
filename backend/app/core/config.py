@@ -23,7 +23,8 @@ class Settings(BaseSettings):
     # Skip the login page while developing: PM_DEV_AUTO_LOGIN=demo
     dev_auto_login: str | None = None
     # Enables /api/dev/* routes.
-    dev_mode: bool = True
+    dev_mode: bool = False
+    study_feedback: bool = False
 
     # Third-party keys keep their usual names (no PM_ prefix).
     openai_api_key: str | None = Field(default=None, validation_alias="OPENAI_API_KEY")

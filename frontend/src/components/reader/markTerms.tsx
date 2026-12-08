@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import type { Block } from '../../lib/render'
 import type { SourceIndex } from './SourceIndex'
 import { TermMark } from './TermMark'
-import { MathFormula, MathText, splitMath } from './MathText'
+import { splitMath } from '../../lib/mathText'
+import { MathFormula, MathText } from './MathText'
 
 /** Which hard words to mark in which sentence: the first mention of each term in a section.
  *  Keys are original sentence ids (S…) or AI sentence ids (gid). Pure, so safe to render twice. */

@@ -5,6 +5,19 @@ import type { components } from '../api/schema'
 type S = components['schemas']
 export type Anchor = S['Anchor-Output']
 export type Controls = S['Controls']
+export type AnswerSettings = {
+  length: NonNullable<Controls['length']>
+  depth: NonNullable<Controls['depth']>
+  external: boolean
+}
+
+export const DEFAULT_ANSWER_CONTROLS: Controls = { length: null, depth: null, style: null, style_custom: null, external: null }
+
+export function answerSettingsSummary({ length, depth, external }: AnswerSettings) {
+  const capitalize = (value: string) => value[0].toUpperCase() + value.slice(1)
+  return [capitalize(length), capitalize(depth), external ? '+ Web' : 'Paper only'].join(' · ')
+}
+
 export type Highlight = S['HighlightOut']
 export type Note = S['NoteOut']
 export type ThreadSummary = S['ThreadSummary']
@@ -179,8 +192,9 @@ export function sendFeedback(body: { target_type: 'definition' | 'message'; targ
 
 export const NOTE_LABELS = [
   { value: 'key_idea', label: 'Key idea' },
-  { value: 'question', label: 'Question' },
-  { value: 'method', label: 'Method' },
+  { value: 'question', label: 'Question to revisit' },
+  { value: 'method', label: 'Method detail' },
 ] as const
 
-export const NOTE_LABEL_TEXT: Record<string, string> = { key_idea: 'Key idea', question: 'Question', method: 'Method', from_ai: 'From AI' }
+export const NOTE_LABEL_TEXT: Record<string, string> = Object.fromEntries(NOTE_LABELS.map(({ value, label }) => [value, label]))
+NOTE_LABEL_TEXT.from_ai = NOTE_LABEL_TEXT.key_idea

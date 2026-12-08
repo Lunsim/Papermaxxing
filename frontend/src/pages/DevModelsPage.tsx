@@ -42,7 +42,7 @@ export function DevModelsPage() {
         <table className="w-full text-sm">
           <thead className="bg-surface text-left">
             <tr>
-              {['Task', 'Model', 'From', 'Calls', 'Avg latency', 'Tokens in / out', 'Cost', 'Change'].map((h) => (
+              {['Task', 'Configured model', 'Last successful model', 'From', 'Calls', 'Avg latency', 'Tokens in / out', 'Cost', 'Change'].map((h) => (
                 <th key={h} className="border-b border-line px-3 py-2 font-bold">
                   {h}
                 </th>
@@ -57,6 +57,7 @@ export function DevModelsPage() {
                   {t.model}
                   {t.alias && <span className="hint"> ({t.alias})</span>}
                 </td>
+                <td className="px-3 py-1.5">{t.last_used_model ?? "—"}</td>
                 <td className="px-3 py-1.5 hint">{t.source}</td>
                 <td className="px-3 py-1.5">{t.calls}</td>
                 <td className="px-3 py-1.5">{t.avg_latency_ms ? `${(t.avg_latency_ms / 1000).toFixed(1)} s` : '—'}</td>

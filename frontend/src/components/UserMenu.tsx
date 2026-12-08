@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLogout, useMe } from '../lib/auth'
+import { useAiStatus } from '../lib/papers'
 
 export function UserMenu() {
   const { data: user } = useMe()
   const logout = useLogout()
+  const { data: ai } = useAiStatus()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -39,9 +41,11 @@ export function UserMenu() {
           <Link role="menuitem" to="/preferences" onClick={() => setOpen(false)} className="block px-3 py-2 hover:bg-surface">
             My preferences
           </Link>
-          <Link role="menuitem" to="/dev/models" onClick={() => setOpen(false)} className="block px-3 py-2 text-muted hover:bg-surface">
-            Developer: models
-          </Link>
+          {ai?.dev_mode && (
+            <Link role="menuitem" to="/dev/models" onClick={() => setOpen(false)} className="block px-3 py-2 text-muted hover:bg-surface">
+              Developer: models
+            </Link>
+          )}
           <button
             role="menuitem"
             className="block w-full px-3 py-2 text-left hover:bg-surface"

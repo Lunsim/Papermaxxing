@@ -4,6 +4,7 @@ import { NOTE_LABELS, useAddNote, type Anchor } from '../../lib/interactions'
 import { toast } from '../../lib/toast'
 import { ChipSelect } from '../ui/controls'
 import { Modal } from '../ui/Modal'
+import { MathText } from './MathText'
 import { useReader } from './ReaderContext'
 import { useSourceIndex } from './SourceIndex'
 
@@ -28,7 +29,7 @@ export function NotePopover({ anchor, onClose, onSaved }: { anchor: Anchor; onCl
 
   return (
     <Modal title={`New note${where ? ` · ${where}` : ''}`} onClose={onClose}>
-      <blockquote className="mb-3 border-l-2 border-line pl-3 text-sm italic text-muted">“{anchor.quote.length > 300 ? anchor.quote.slice(0, 300) + '…' : anchor.quote}”</blockquote>
+      <blockquote className="mb-3 border-l-2 border-line pl-3 text-sm italic text-muted">“<MathText text={anchor.quote} limit={300} />”</blockquote>
       <textarea
         className="input h-24"
         autoFocus

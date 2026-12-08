@@ -69,13 +69,13 @@ def load_ctx(db: Session, reading: Reading, user_id: int, trigger: str = "user_a
     return TaskContext(paper=paper, source=source, prefs=prefs, eff=eff, user_id=user_id, reading_id=reading.id, trigger=trigger, memory=mem)
 
 
-def resolve_controls(c: Controls, eff: EffectiveSettings, prefs: Preferences) -> dict:
+def resolve_controls(c: Controls, eff: EffectiveSettings) -> dict:
     return {
         "length": c.length or eff.answer_length,
         "depth": c.depth or eff.technical_depth,
         "style": list(c.style if c.style is not None else eff.explain_with) or ["plain"],
         "style_custom": c.style_custom if c.style_custom is not None else eff.explain_with_custom,
-        "external": c.external if c.external is not None else prefs.ai.cite_external,
+        "external": c.external is True,
     }
 
 
@@ -156,8 +156,15 @@ References: cite the paper sparingly — at most one reference per paragraph of 
 pointing to the 1–2 most relevant sentences, written as [S0412] or [S0412, S0413]. Skip references for general background.
 If the paper doesn't answer the question, say so plainly.{web}
 Use short paragraphs or a short list. No preamble."""
-WEB_RULE = "\nYou may use web search only for background the paper doesn't provide; when you do, cite the web page as a markdown link."
-NO_WEB_RULE = "\nDo not use outside sources; if background is missing from the paper, say it briefly from general knowledge and mark it as general knowledge."
+WEB_RULE = (
+    "\nThe reader opted into web search. Use the supplied search results or the live search tool for relevant outside context. "
+    "Distinguish outside context from the paper. Cite the sources you use, and omit outside claims when no sources support them."
+)
+WEB_SYSTEM = """You are Papermaxxing, a reading companion for research papers.
+Use live web results for any outside context, as the reader requested. Cite those sources.
+Ground any claims about the paper in its own text and cite its sentence IDs exactly as given. Never invent source IDs or links.
+Keep numbers, names and claims faithful to their sources. Write in clear, plain English. Follow the TASK at the end of the input."""
+NO_WEB_RULE = "\nUse only the paper as evidence. If it does not cover something, say so."
 
 VARIANT_TEXT = {
     "simpler": "Explain it again, more simply: shorter sentences, everyday words, one analogy.",
@@ -264,13 +271,24 @@ def stream_reply(thread_id: int, ctl: dict, kind: str, user_id: int) -> Iterator
     known = {s.id for s in ctx.source.sentences}
     yield sse("meta", {"thread_id": thread_id, "message_id": reply_id})
 
-    text, web, status, err = "", [], "aborted", None
+    text, status, err = "", "aborted", None
+    web_citations = {"web": [], "web_status": None}
     try:
         with SessionLocal() as db:
             prompt = build_prompt(ctx, db, thread, messages, ctl, kind)
+        tools = None
+        if ctl["external"]:
+            query = next(
+                (msg.content for msg in reversed(messages) if msg.role == "user" and msg.content not in VARIANT_TEXT.values()),
+                thread.title or ctx.paper.title or "",
+            )
+            query = " ".join(query.removeprefix("Explain: ").split()).strip("“”")
+            if len(query.split()) < 5:
+                query = f"{query} {ctx.paper.title or ''}".strip()
+            tools = [{"type": "web_search", "query": query[:128]}]
         for ev, payload in llm.stream(
-            "explain" if kind == "explain" else "ask", system=SYSTEM, user=prompt,
-            tools=[{"type": "web_search"}] if ctl["external"] else None,
+            "explain" if kind == "explain" else "ask", system=WEB_SYSTEM if ctl["external"] else SYSTEM, user=prompt,
+            tools=tools,
             images=sum(1 for p in prompt if p.get("type") == "input_image"),
             ctx=llm.CallContext(trigger="user_action", user_id=user_id, paper_id=ctx.paper.id, reading_id=ctx.reading_id, thread_id=thread_id, message_id=reply_id),
         ):
@@ -281,7 +299,15 @@ def stream_reply(thread_id: int, ctl: dict, kind: str, user_id: int) -> Iterator
                 yield sse("status", {"text": payload})
             elif ev == "done":
                 text = payload.text or text
-                web = (payload.data or {}).get("web", [])
+                if ctl["external"]:
+                    data = payload.data or {}
+                    links = data.get("web") or []
+                    web_citations = {
+                        "web": links,
+                        "web_status": "failed" if data.get("web_failed") else ("cited" if links else "empty"),
+                    }
+                    if links and not data.get("web_failed") and data.get("web_results_only"):
+                        web_citations["web_status"] = "results"
         status = "done"
     except llm.LLMUnavailable as e:
         status, err = "error", f"AI unavailable: {e}"
@@ -295,17 +321,18 @@ def stream_reply(thread_id: int, ctl: dict, kind: str, user_id: int) -> Iterator
         status, err = "error", f"Something went wrong while answering ({type(e).__name__}). Try again."
     finally:
         cleaned, cited = clean_citations(text, known)
+        citations = {"paper": cited, **web_citations}
         with SessionLocal() as db:
             m = db.get(Message, reply_id)
             m.content, m.status = (cleaned if status != "error" else (cleaned or err or "")), status
-            m.citations = {"paper": cited, "web": web}
+            m.citations = citations
             thread = db.get(Thread, thread_id)
             thread.updated_at = utcnow()
             db.commit()
         if status == "done":
             _bg.submit(summarize_thread, thread_id, user_id)
     if status == "done":
-        yield sse("done", {"message_id": reply_id, "content": cleaned, "citations": {"paper": cited, "web": web}})
+        yield sse("done", {"message_id": reply_id, "content": cleaned, "citations": citations})
     else:
         yield sse("error", {"message_id": reply_id, "detail": err})
 

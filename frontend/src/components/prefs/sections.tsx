@@ -102,18 +102,6 @@ export function GoalsSection({ prefs, update }: Props) {
           onChange={(v) => update((p) => void (p.goals.default_goal = v))}
         />
       </Field>
-      <Field title="How do you like to read?" effect="Changes how plans are ordered and how much they skip.">
-        <RadioList
-          label="Reading style"
-          options={[
-            { value: 'start_to_finish', label: 'Read start to finish' },
-            { value: 'skim_then_key_parts', label: 'Skim first, then read the key parts' },
-            { value: 'jump_to_parts', label: 'Jump straight to the parts I need' },
-          ]}
-          value={g.reading_style}
-          onChange={(v) => update((p) => void (p.goals.reading_style = v))}
-        />
-      </Field>
     </>
   )
 }
@@ -146,22 +134,6 @@ export function AiHelpSection({ prefs, update }: Props) {
   const [showOther, setShowOther] = useState(!!ai.explain_with_custom)
   return (
     <>
-      <Field title="When should AI help?" effect="Controls whether the AI panel and hard-word marks appear while you read.">
-        <RadioList
-          label="When should AI help"
-          options={[
-            {
-              value: 'on_request',
-              label: 'Only when I ask',
-              help: 'AI stays available, but only responds after you click Explain, Ask AI, or select text.',
-            },
-            { value: 'mark_words', label: 'Mark hard words so I can click them' },
-            { value: 'never', label: "Never (I'll read on my own)" },
-          ]}
-          value={ai.mode}
-          onChange={(v) => update((p) => void (p.ai.mode = v))}
-        />
-      </Field>
       <div className="mb-5 flex flex-col gap-5 md:flex-row">
         <div className="flex-1">
           <Field title="Answer length" effect="Default length of Explain and Ask answers. You can change it on any answer.">
@@ -203,11 +175,6 @@ export function AiHelpSection({ prefs, update }: Props) {
           />
         )}
       </Field>
-      <Field title="Outside sources" effect="Lets answers cite reputable sources beyond the paper (always labeled separately from the paper).">
-        <Checkbox checked={ai.cite_external} onChange={(v) => update((p) => void (p.ai.cite_external = v))}>
-          Allow external sources in answers
-        </Checkbox>
-      </Field>
       <Field title="References in answers" effect="AI answers point to the part of the paper they're based on. Clicking a reference highlights this much of the paper.">
         <Segmented
           label="Reference highlight"
@@ -224,67 +191,24 @@ export function AiHelpSection({ prefs, update }: Props) {
   )
 }
 
-export function AfterReadingSection({ prefs, update }: Props) {
-  return (
-    <Field title="After reading" effect="What the Review page offers when you finish a paper.">
-      <div className="space-y-1.5">
-        <Checkbox
-          checked={prefs.after_reading.quiz}
-          onChange={(v) => update((p) => void (p.after_reading.quiz = v))}
-          help="When on, finishing a paper prompts you to check what stuck with a short quiz. When off, no quiz is suggested after you finish."
-        >
-          Give me a short quiz
-        </Checkbox>
-        <Checkbox
-          checked={prefs.after_reading.reminders}
-          onChange={(v) => update((p) => void (p.after_reading.reminders = v))}
-          help="When on, you can be prompted to revisit the paper later. When off, no review reminder is suggested or scheduled."
-        >
-          Remind me to review later
-        </Checkbox>
-      </div>
-    </Field>
-  )
-}
-
 export function DisplaySection({ prefs, update }: Props) {
   const d = prefs.display
   return (
-    <>
-      <Field title="Theme" effect="Day or night mode. “System” follows your computer's setting.">
-        <Segmented
-          label="Theme"
-          options={[
-            { value: 'light', label: '☀ Light' },
-            { value: 'dark', label: '☾ Dark' },
-            { value: 'system', label: '◐ System' },
-          ]}
-          value={d.theme}
-          onChange={(v) => {
-            setTheme(v)
-            update((p) => void (p.display.theme = v))
-          }}
-        />
-      </Field>
-      <Field title="Progress bar" effect="Choose what the progress bar measures, or hide it. The bar is always labeled with what it measures.">
-        <Checkbox checked={d.show_progress} onChange={(v) => update((p) => void (p.display.show_progress = v))}>
-          Show progress bars
-        </Checkbox>
-        {d.show_progress && (
-          <div className="mt-2">
-            <Segmented
-              label="Progress measures"
-              options={[
-                { value: 'paper', label: 'Whole paper' },
-                { value: 'goal', label: 'My reading goal' },
-              ]}
-              value={d.progress_measure}
-              onChange={(v) => update((p) => void (p.display.progress_measure = v))}
-            />
-          </div>
-        )}
-      </Field>
-    </>
+    <Field title="Theme" effect="Day or night mode. “System” follows your computer's setting.">
+      <Segmented
+        label="Theme"
+        options={[
+          { value: 'light', label: '☀ Light' },
+          { value: 'dark', label: '☾ Dark' },
+          { value: 'system', label: '◐ System' },
+        ]}
+        value={d.theme}
+        onChange={(v) => {
+          setTheme(v)
+          update((p) => void (p.display.theme = v))
+        }}
+      />
+    </Field>
   )
 }
 

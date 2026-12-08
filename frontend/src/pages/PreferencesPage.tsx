@@ -5,7 +5,6 @@ import type { Preferences } from '../api/client'
 import { PreviewPanel } from '../components/prefs/PreviewPanel'
 import {
   AboutYouSection,
-  AfterReadingSection,
   AiHelpSection,
   DisplaySection,
   GoalsSection,
@@ -45,20 +44,19 @@ export function PreferencesPage() {
           <Collapsible title="Your goals" summary={summaries.goals(prefs)}>
             <GoalsSection prefs={prefs} update={update} />
           </Collapsible>
-          <Collapsible title="How the paper is presented" summary={summaries.presentation(prefs)} defaultOpen>
-            <PresentationSection prefs={prefs} update={update} />
-          </Collapsible>
           <Collapsible title="How AI helps" summary={summaries.ai(prefs)}>
             <AiHelpSection prefs={prefs} update={update} />
           </Collapsible>
-          <Collapsible title="After reading" summary={summaries.after(prefs)}>
-            <AfterReadingSection prefs={prefs} update={update} />
-          </Collapsible>
-          <Collapsible title="Display" summary={summaries.display(prefs)}>
-            <DisplaySection prefs={prefs} update={update} />
-          </Collapsible>
-          <Collapsible title="What Papermaxxing remembers about you" summary="View or edit">
-            <MemorySection />
+          <Collapsible title="Advanced settings" summary="Presentation, display, and memory">
+            <Collapsible title="How the paper is presented" summary={summaries.presentation(prefs)}>
+              <PresentationSection prefs={prefs} update={update} />
+            </Collapsible>
+            <Collapsible title="Display" summary={summaries.display(prefs)}>
+              <DisplaySection prefs={prefs} update={update} />
+            </Collapsible>
+            <Collapsible title="What Papermaxxing remembers about you" summary="View or edit">
+              <MemorySection />
+            </Collapsible>
           </Collapsible>
 
           <div className="sticky bottom-0 -mx-1 mt-4 flex items-center justify-end gap-2 bg-bg px-1 py-3">

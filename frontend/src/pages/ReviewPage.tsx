@@ -9,16 +9,17 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/States'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { buildIndex, type SourceIndex } from '../components/reader/SourceIndex'
+import { MathText } from '../components/reader/MathText'
 import { Segmented } from '../components/ui/controls'
 import { NOTE_LABEL_TEXT } from '../lib/interactions'
 import { useReading, useSource } from '../lib/papers'
+import { readingStatusLabel } from '../lib/reading'
 import {
   answerQuestion,
   nextQuestions,
   useCompare,
   useDue,
   useOverview,
-  useRemind,
   useReviewNotes,
   useSavedQuestions,
   useSetQuestionSaved,
@@ -48,19 +49,18 @@ export function ReviewPage() {
   return <ReviewFor key={readingId} readingId={readingId} due={due ?? []} onPick={(id) => setParams({ reading: String(id) })} />
 }
 
-function ReviewFor({ readingId, due, onPick }: { readingId: number; due: { reading_id: number; paper_title: string; status: string; due_questions: number; reminder_due: string | null }[]; onPick: (id: number) => void }) {
+function ReviewFor({ readingId, due, onPick }: { readingId: number; due: { reading_id: number; paper_title: string; status: string; due_questions: number }[]; onPick: (id: number) => void }) {
   const { data: reading } = useReading(readingId)
   const { data: source } = useSource(reading?.paper.id)
   const { data: ov, isError: ovError, error: ovErr, refetch: refetchOv } = useOverview(readingId)
   const idx = useMemo(() => (source ? buildIndex(source, []) : null), [source])
   const [scope, setScope] = useState('paper')
   const [tab, setTab] = useState<'sumup' | 'quiz'>('quiz')
-  const remind = useRemind(readingId)
 
   const sections = source?.sections.filter((s) => s.level <= 1 && s.id !== 'sec-front') ?? []
   const concepts = ov?.concepts ?? []
   const scopeKind = scope.split(':')[0]
-  const statusText = reading ? (reading.status === 'done' ? 'Done' : reading.status === 'in_progress' ? 'In progress' : 'Not started') : ''
+  const statusText = reading ? readingStatusLabel(reading.status) : ''
 
   return (
     <>
@@ -90,7 +90,6 @@ function ReviewFor({ readingId, due, onPick }: { readingId: number; due: { readi
       </select>
       <p className="mb-5 hint">
         {statusText}
-        {ov?.reminder_due && ` · reminder ${new Date(ov.reminder_due).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}
       </p>
 
       {/* Scope: what to review */}
@@ -167,14 +166,6 @@ function ReviewFor({ readingId, due, onPick }: { readingId: number; due: { readi
         </>
       )}
 
-      <div className="mt-10 flex justify-end gap-2">
-        <a className="btn" href={`/api/readings/${readingId}/notes/export.md`}>
-          Export notes
-        </a>
-        <button className="btn-primary" disabled={remind.isPending} onClick={() => remind.mutate(3, { onSuccess: () => toast('Reminder set for 3 days from now') })}>
-          Remind me in 3 days
-        </button>
-      </div>
     </>
   )
 }
@@ -228,12 +219,12 @@ function Quiz({ readingId, scope, idx, stats }: { readingId: number; scope: stri
     setSavedView(true)
   }
 
-  function saveAndQuit() {
+  function endQuiz() {
     setRound(null)
     setChoice(null)
     setResult(null)
     setSavedView(false)
-    toast('Quiz saved. You can continue with these questions later.')
+    toast('Quiz ended.')
   }
 
   function toggleSaved() {
@@ -336,8 +327,8 @@ function Quiz({ readingId, scope, idx, stats }: { readingId: number; scope: stri
                 <button className="btn-primary" disabled={choice == null} onClick={checkAnswer}>
                   Check
                 </button>
-                <button className="btn" onClick={saveAndQuit}>
-                  Save & quit
+                <button className="btn" onClick={endQuiz}>
+                  End quiz
                 </button>
               </>
             ) : i + 1 < round!.length ? (
@@ -345,21 +336,21 @@ function Quiz({ readingId, scope, idx, stats }: { readingId: number; scope: stri
                 <button className="btn-primary" onClick={() => (setI(i + 1), setChoice(null), setResult(null))}>
                   Next
                 </button>
-                <button className="btn" onClick={saveAndQuit}>
-                  Save & quit
+                <button className="btn" onClick={endQuiz}>
+                  End quiz
                 </button>
               </>
             ) : savedView ? (
-              <button className="btn" onClick={saveAndQuit}>
-                Save & quit
+              <button className="btn" onClick={endQuiz}>
+                End quiz
               </button>
             ) : (
               <>
                 <button className="btn-primary" disabled={loading} onClick={() => start()}>
                   {loading ? 'Getting questions…' : 'Another 3'}
                 </button>
-                <button className="btn" onClick={saveAndQuit}>
-                  Save & quit
+                <button className="btn" onClick={endQuiz}>
+                  End quiz
                 </button>
               </>
             )}
@@ -427,7 +418,7 @@ function Notes({ readingId }: { readingId: number }) {
                 {n.where && <span className="block">{n.where}</span>}
               </span>
               <div className="min-w-0 flex-1 text-sm">
-                {n.quote && <blockquote className="mb-1 border-l-2 border-line pl-2 italic text-muted">“{n.quote.length > 140 ? n.quote.slice(0, 140) + '…' : n.quote}”</blockquote>}
+                {n.quote && <blockquote className="mb-1 border-l-2 border-line pl-2 italic text-muted">“<MathText text={n.quote} limit={140} />”</blockquote>}
                 {n.body}
               </div>
               {(n.anchor.sentence_ids?.length || n.anchor.figure_id) && (

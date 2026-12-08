@@ -1,6 +1,6 @@
 """Write the OpenAPI schema to a file (used to generate frontend types).
 
-Run from backend/:  uv run python -m app.scripts.export_openapi ../frontend/openapi.json
+Run from backend/:  PM_DEV_MODE=1 uv run python -m app.scripts.export_openapi ../frontend/openapi.json
 """
 
 import json

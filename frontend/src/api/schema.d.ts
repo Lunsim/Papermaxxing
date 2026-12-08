@@ -1414,7 +1414,7 @@ export interface components {
             explain_with_custom: string;
             /**
              * Cite External
-             * @default true
+             * @default false
              */
             cite_external: boolean;
             /**
@@ -1453,7 +1453,7 @@ export interface components {
             explain_with_custom: string;
             /**
              * Cite External
-             * @default true
+             * @default false
              */
             cite_external: boolean;
             /**
@@ -1938,12 +1938,6 @@ export interface components {
              * @enum {string}
              */
             default_goal: "main_idea" | "how_it_works" | "ideas_for_my_work" | "worth_reading" | "full_paper";
-            /**
-             * Reading Style
-             * @default skim_then_key_parts
-             * @enum {string}
-             */
-            reading_style: "start_to_finish" | "skim_then_key_parts" | "jump_to_parts";
         };
         /** Goals */
         "Goals-Output": {
@@ -1955,12 +1949,6 @@ export interface components {
              * @enum {string}
              */
             default_goal: "main_idea" | "how_it_works" | "ideas_for_my_work" | "worth_reading" | "full_paper";
-            /**
-             * Reading Style
-             * @default skim_then_key_parts
-             * @enum {string}
-             */
-            reading_style: "start_to_finish" | "skim_then_key_parts" | "jump_to_parts";
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2056,10 +2044,7 @@ export interface components {
             role: string;
             /** Content */
             content: string;
-            /** Citations */
-            citations: {
-                [key: string]: unknown;
-            };
+            citations: components["schemas"]["ReplyCitations"];
             /** Controls */
             controls: {
                 [key: string]: unknown;
@@ -2817,6 +2802,15 @@ export interface components {
             /** Error */
             error: string | null;
         };
+        /** ReplyCitations */
+        ReplyCitations: {
+            /** Paper */
+            paper: string[];
+            /** Web */
+            web: components["schemas"]["WebSource"][];
+            /** Web Status */
+            web_status: ("cited" | "results" | "empty" | "failed") | null;
+        };
         /** ReviewOverview */
         ReviewOverview: {
             /** Reading Id */
@@ -2970,6 +2964,8 @@ export interface components {
             task: string;
             /** Model */
             model: string;
+            /** Last Used Model */
+            last_used_model: string | null;
             /** Alias */
             alias: string | null;
             /** Source */
@@ -3133,6 +3129,13 @@ export interface components {
             visible: {
                 [key: string]: number;
             };
+        };
+        /** WebSource */
+        WebSource: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
         };
     };
     responses: never;
