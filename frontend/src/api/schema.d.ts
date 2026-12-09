@@ -2527,6 +2527,8 @@ export interface components {
             measure: string;
             /** Paper */
             paper: number;
+            /** Goal Progress */
+            goal_progress: number | null;
             /** Plan Read */
             plan_read: number;
             /** Plan Total */
@@ -2574,6 +2576,8 @@ export interface components {
             status: string;
             /** Progress */
             progress: number;
+            /** Goal Progress */
+            goal_progress: number | null;
             last_position: components["schemas"]["Position-Output"] | null;
             /** Current Section Title */
             current_section_title: string | null;

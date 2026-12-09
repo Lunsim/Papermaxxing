@@ -55,6 +55,7 @@ class ReadingOut(BaseModel):
     paper: PaperOut
     status: str
     progress: float
+    goal_progress: float | None = None
     last_position: Position | None
     current_section_title: str | None = None
     settings: ReadingSettings

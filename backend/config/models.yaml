@@ -26,6 +26,7 @@ tasks:
   # --- ingest (M1) ---
   tldr:               { model: fast, max_tokens: 300 }
   extract_terms:      { model: fast, max_tokens: 6000 }
+  filter_known_terms: { model: fast, max_tokens: 600 }
   build_digest:       { model: main, max_tokens: 4000 }
   # --- planning & rendering (M2–M3) ---
   compute_plan:       { model: main, max_tokens: 4000 }

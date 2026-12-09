@@ -57,6 +57,37 @@ def test_manual_ticks_and_goals(client, reading):
     assert client.get(f"/api/readings/{reading}").json()["status"] == "done"
 
 
+def test_goal_progress_uses_current_plan_across_legacy_settings(client, reading):
+    path = f"/api/readings/{reading}"
+    assert client.get(path).json()["goal_progress"] == 0
+
+    client.put(f"{path}/sections/sec-2", json={"done": True})  # skipped section
+    assert client.get(f"{path}/progress").json()["goal_progress"] == 0
+    client.post(f"{path}/progress", json={"visible": {"sec-1": 60_000}})
+    client.put(f"{path}/goals/1", json={"done": True})
+
+    for measure in ("paper", "hidden"):
+        settings = client.get(path).json()["settings"]
+        settings["progress_measure"] = measure
+        assert client.patch(f"{path}/settings", json={"settings": settings, "replan": False}).is_success
+        assert client.get(f"{path}/progress").json()["goal_progress"] == pytest.approx(0.5)
+        assert client.get("/api/readings").json()[0]["goal_progress"] == pytest.approx(0.5)
+
+    plan = client.get(f"{path}/plan").json()
+    plan["goal_items"] = ["Know the result", "Identify a limitation"]
+    assert client.put(f"{path}/plan", json=plan).is_success
+    progress = client.get(f"{path}/progress").json()
+    assert [item["done"] for item in progress["goal_items"]] == [True, False]
+    assert progress["goal_progress"] == pytest.approx(0.5)
+
+    plan["goal_items"] = []
+    for item in plan["items"]:
+        item["action"] = "optional"
+    assert client.put(f"{path}/plan", json=plan).is_success
+    assert client.get(f"{path}/progress").json()["goal_progress"] is None
+    assert client.get("/api/readings").json()[0]["goal_progress"] is None
+
+
 def test_events_are_compact_and_exclude_feedback(client, reading, monkeypatch):
     monkeypatch.setattr(get_settings(), "llm_fake", True)
     anchor = {"kind": "sentences", "sentence_ids": ["S0003"], "quote": "We reach 28.4 BLEU."}

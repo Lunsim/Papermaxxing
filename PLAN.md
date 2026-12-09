@@ -703,7 +703,7 @@ Implementation:
 - The client reports viewport visibility per section (IntersectionObserver + dwell time). Calls are batched to `POST /readings/{id}/progress` every 15 s.
 - `section_state`: `seen` after 5 s visible, `read` after dwell ≥ 40% of the estimated minutes or manual ✓.
 - Library, Reader, and Review show the reading status. It starts at **Unread**, becomes **In progress** when the app records reading activity, and becomes **Complete** when the reader marks the paper complete.
-- Section checkmarks and the manually checked goal items remain available in the outline.
+- The Reader and Library show reading goal progress when a plan has steps to complete. Sections marked Read or Skim and checklist items each count as one step. Section checkmarks and the goal checklist are available in the outline.
 
 ### 6.9 Review and scheduling (`services/review`)
 - Quiz pool per reading. Generated lazily per scope when the Review tab opens (3 at a time), plus notes-derived items.

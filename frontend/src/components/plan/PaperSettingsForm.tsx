@@ -35,6 +35,7 @@ export function PaperSettingsForm({ paperId, settings: s, onChange, prefs, compa
     hard: o.mark_hard_words ?? prefs?.presentation.mark_hard_words ?? true,
     length: o.answer_length ?? prefs?.ai.answer_length ?? 'short',
     explain: o.explain_with ?? prefs?.ai.explain_with ?? ['plain'],
+    custom: o.explain_with_custom ?? prefs?.ai.explain_with_custom ?? '',
   }
   const defaultsLine = prefs
     ? [
@@ -131,6 +132,20 @@ export function PaperSettingsForm({ paperId, settings: s, onChange, prefs, compa
               </Field>
               <Field title="Explain with…">
                 <ChipMulti label="Explain with for this paper" options={[...EXPLAIN_OPTIONS]} value={eff.explain} onChange={(explain_with) => setOverride({ explain_with })} />
+                <label className="mt-2 block">
+                  <span className="hint">Custom explanation instructions (optional)</span>
+                  <input
+                    className="input mt-1"
+                    placeholder="e.g. Explain equations step by step"
+                    value={eff.custom}
+                    onChange={(e) => setOverride({ explain_with_custom: e.target.value })}
+                  />
+                </label>
+                {o.explain_with_custom != null && (
+                  <button type="button" className="mt-1 hint link" onClick={() => setOverride({ explain_with_custom: null })}>
+                    Use default instructions
+                  </button>
+                )}
               </Field>
             </div>
           )}

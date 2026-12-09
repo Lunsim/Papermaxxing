@@ -44,7 +44,7 @@ export function AboutYouSection({ prefs, update }: Props) {
           </Field>
         </div>
       </div>
-      <Field title="What do you already know?" effect="AI explains less for topics you know and more for new ones. Hard-word marks skip topics you're expert in.">
+      <Field title="What do you already know?" effect="AI uses these topics to adapt explanations and decide which terms to underline.">
         {a.known_topics.length > 0 && (
           <ul className="mb-2 border border-line">
             {a.known_topics.map((t, i) => (

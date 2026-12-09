@@ -12,25 +12,25 @@ from app.core.db import get_db
 from app.models import Paper, Reading, ReadingPlan, User
 from app.schemas.paper import Position, ReadingOut
 from app.schemas.reading import Plan, PlanOut, ReadingSettings, SettingsUpdate, SettingsUpdateOut, StartReading
-from app.services import planning, rendering, storage
+from app.services import planning, progress, rendering, storage
 from app.services import settings as settings_svc
 
 router = APIRouter(prefix="/readings", tags=["readings"])
 
 
 def reading_out(db: Session, r: Reading, user: User) -> ReadingOut:
+    source = storage.load_source(r.paper_id)
     section_title = None
-    if r.last_position and (sid := r.last_position.get("section_id")):
-        source = storage.load_source(r.paper_id)
-        sec = next((s for s in source.sections if s.id == sid), None) if source else None
+    if source and r.last_position and (sid := r.last_position.get("section_id")):
+        sec = next((s for s in source.sections if s.id == sid), None)
         if sec:
             section_title = f"§{sec.number} {sec.title}" if sec.number else sec.title
     settings = ReadingSettings.model_validate(r.settings or {})
-    from app.services import progress as progress_svc
-
-    label = "" if settings.progress_measure == "hidden" or not storage.load_source(r.paper_id) else progress_svc.compute(db, r).label
+    current_progress = progress.compute(db, r, source=source) if source else None
+    label = current_progress.label if current_progress and settings.progress_measure != "hidden" else ""
     return ReadingOut(
         id=r.id, paper=paper_out(db, r.paper, user), status=r.status, progress=r.progress,
+        goal_progress=current_progress.goal_progress if current_progress else None,
         last_position=Position(**r.last_position) if r.last_position else None,
         current_section_title=section_title, settings=settings, goal_text=settings_svc.goal_text(settings), progress_label=label,
         created_at=r.created_at, updated_at=r.updated_at,
@@ -49,6 +49,11 @@ def save_plan(db: Session, r: Reading, plan: Plan, *, edited: bool) -> ReadingPl
         reading_id=r.id, version=(prev.version + 1) if prev else 1, data=plan.model_dump(),
         settings_snapshot=r.settings or {}, edited_by_user=edited,
     )
+    if prev and r.goal_checks:
+        previous_items = prev.data.get("goal_items", [])
+        if previous_items != plan.goal_items:
+            completed = {previous_items[i] for i in r.goal_checks if 0 <= i < len(previous_items)}
+            r.goal_checks = [i for i, item in enumerate(plan.goal_items) if item in completed]
     db.add(row)
     db.commit()
     return row

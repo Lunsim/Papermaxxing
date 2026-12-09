@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, unwrap } from '../api/client'
+import { GoalProgressBar } from '../components/GoalProgressBar'
 import { PageHeader } from '../components/ui/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/States'
 import { NOTE_LABEL_TEXT } from '../lib/interactions'
@@ -172,6 +173,11 @@ function LibraryRow({ reading: r }: { reading: Reading }) {
           <span>{subtitle}</span>
           {!processing && !failed && r.status === 'in_progress' && r.current_section_title && ` · Stopped at ${r.current_section_title}`}
         </p>
+        {!processing && !failed && r.goal_progress != null && (
+          <div className="mt-2">
+            <GoalProgressBar value={r.goal_progress} />
+          </div>
+        )}
       </div>
       <Link to={action.to} className={done || failed || processing ? "btn whitespace-nowrap" : "btn-primary whitespace-nowrap"}>
         {action.label}

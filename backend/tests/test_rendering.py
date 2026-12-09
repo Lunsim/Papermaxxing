@@ -1,3 +1,4 @@
+import json
 import time
 
 import pytest
@@ -6,10 +7,14 @@ from sqlalchemy import select
 from app.api import papers as papers_api
 from app.core.config import get_settings
 from app.core.db import SessionLocal
-from app.models import RenderSectionRow
+from app.models import Reading, RenderSectionRow
+from app.schemas.prefs import Preferences
+from app.schemas.reading import ReadingSettings
 from app.schemas.source import Figure, OrderItem, Paragraph, Section, Sentence, SourceDoc
 from app.services import rendering
-from app.services import storage
+from app.services import settings as settings_svc
+from app.services import storage, term_personalization
+from app.services.llm.providers.base import LLMResult
 from app.services.rendering import _Aside, _Asides, _Ids, _RawSentence, _Summary, _SumBlock
 
 from .test_papers import fake_ingest
@@ -270,3 +275,50 @@ def test_changed_defaults_flag_stale_and_rerender_uses_original(client, paper_wi
     assert new["presentation"] == "original" and not new["stale"]
     assert new["previous_id"] == old["id"]
     assert all(s["status"] == "ready" for s in new["sections"])
+
+
+def test_glossary_personalization_uses_background_and_reuses_results(monkeypatch, tmp_path):
+    reading = Reading(id=31, user_id=61, paper_id=51)
+    glossary = [
+        {"term": "Query vector", "surface_forms": ["query vector"], "short_def": "What a token looks for.", "difficulty": 4},
+        {"term": "Positional encoding", "surface_forms": ["positional encoding"], "short_def": "Represents token order.", "difficulty": 4},
+        {"term": "Vector", "surface_forms": ["vector"], "short_def": "A list of numbers.", "difficulty": 2},
+    ]
+    path = tmp_path / "terms.json"
+    path.write_text(json.dumps(glossary))
+    monkeypatch.setattr(rendering, "_terms_path", lambda paper_id: path)
+    monkeypatch.setattr(term_personalization, "_pending", set())
+    monkeypatch.setattr(term_personalization, "_results", type(term_personalization._results)())
+    jobs = []
+    monkeypatch.setattr(term_personalization._pool, "submit", lambda fn, *args: jobs.append((fn, args)))
+
+    def classify(task, *, user, **kwargs):
+        payload = json.loads(user)
+        assert task == "filter_known_terms"
+        assert payload["background"]["known_topics"] == [{"topic": "Attention", "level": "expert"}]
+        assert payload["glossary"][0]["term"] == "Query vector"
+        return LLMResult(text="", data={"known_ids": [0, -1, 99]})
+
+    monkeypatch.setattr(term_personalization.llm, "generate", classify)
+
+    def result(prefs, settings=None):
+        eff = settings_svc.resolve(prefs, settings or ReadingSettings())
+        terms, status = rendering.terms_for(reading, eff, prefs)
+        return [t.term for t in terms], status
+
+    prefs = Preferences(about={"known_topics": [{"topic": "Attention", "level": "expert"}]})
+    assert result(Preferences()) == (["Query vector", "Positional encoding"], "ready")
+    assert result(prefs) == (["Query vector", "Positional encoding"], "pending")
+    assert result(prefs) == (["Query vector", "Positional encoding"], "pending")
+    (worker, args), = jobs
+    worker(*args)
+    assert result(prefs) == (["Positional encoding"], "ready")
+    assert result(prefs, ReadingSettings(familiarity="new")) == (["Positional encoding", "Vector"], "ready")
+    assert len(jobs) == 1
+
+    changed = prefs.model_copy(deep=True)
+    changed.about.known_topics[0].level = "some"
+    assert result(changed) == (["Query vector", "Positional encoding"], "pending")
+    assert len(jobs) == 2
+    changed.ai.mode = "never"
+    assert result(changed) == ([], "off")

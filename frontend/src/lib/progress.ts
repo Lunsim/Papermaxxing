@@ -18,12 +18,12 @@ const lastTick = new Map<number, number>()
 export function reportVisibility(readingId: number, visible: Record<string, number>, qc: ReturnType<typeof useQueryClient>) {
   const startedAt = Date.now()
   return unwrap(api.POST('/api/readings/{reading_id}/progress', { params: { path: { reading_id: readingId } }, body: { visible } })).then((p) => {
+    const previous = qc.getQueryData<Progress>(progressKey(readingId))
     if ((lastTick.get(readingId) ?? 0) >= startedAt) qc.invalidateQueries({ queryKey: progressKey(readingId) })
     else qc.setQueryData(progressKey(readingId), p)
-    if (qc.getQueryData<Reading>(keys.reading(readingId))?.status === 'not_started') {
-      qc.invalidateQueries({ queryKey: keys.reading(readingId) })
-      qc.invalidateQueries({ queryKey: keys.readings })
-    }
+    const statusChanged = qc.getQueryData<Reading>(keys.reading(readingId))?.status === 'not_started'
+    if (statusChanged) qc.invalidateQueries({ queryKey: keys.reading(readingId) })
+    if (statusChanged || previous?.goal_progress !== p.goal_progress) qc.invalidateQueries({ queryKey: keys.readings })
     return p
   })
 }

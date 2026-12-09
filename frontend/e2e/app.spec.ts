@@ -177,6 +177,28 @@ test('paper settings: changing the goal re-plans; plan edits save', async () => 
   await expect(page.getByRole('status')).toHaveText('Settings saved')
 })
 
+test('custom explanation instructions can be saved and reset for this paper', async () => {
+  const dialog = page.getByRole('dialog', { name: 'Settings for this paper' })
+  async function openSettings() {
+    await page.getByRole('button', { name: '⚙ Paper settings' }).click()
+    await dialog.getByRole('button', { name: /Advanced options/ }).click()
+  }
+
+  await openSettings()
+  const custom = dialog.getByLabel('Custom explanation instructions (optional)')
+  await custom.fill('Explain equations step by step')
+  await expect(dialog.getByText('Saving will update your reading plan')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  await openSettings()
+  await expect(custom).toHaveValue('Explain equations step by step')
+  await dialog.getByRole('button', { name: 'Use default instructions' }).click()
+  await expect(custom).toHaveValue('')
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog).toBeHidden()
+})
+
 // Presentation is changed only in Paper settings → Save (no top-bar switch).
 async function setPresentation(label: 'Original content' | 'AI-expanded' | 'AI-summarized') {
   await page.getByRole('button', { name: '⚙ Paper settings' }).click()
@@ -440,10 +462,12 @@ test('AI off hides AI actions; highlights and notes still work', async () => {
 
 // ---------------- M6: progress + memory ----------------
 
-test('reading status and section checkmarks stay separate', async () => {
+test('goal progress, reading status, and section checkmarks are visible', async () => {
   const outline = page.getByRole('navigation', { name: 'Paper outline' })
   await expect(outline.getByText('In progress', { exact: true })).toBeVisible()
-  await expect(outline.getByRole('progressbar')).toHaveCount(0)
+  const bar = outline.getByRole('progressbar', { name: 'Reading goal progress' })
+  await expect(bar).toBeVisible()
+  await expect(bar).toHaveAttribute('aria-valuenow', /^\d+$/)
   const row = outline.getByRole('listitem').filter({ hasText: '1 Introduction' }).first()
   await row.hover()
   await row.getByRole('button', { name: /Mark as read: Introduction/ }).click()
@@ -515,7 +539,7 @@ test('library shows the paper; log out and back in', async () => {
   await page.getByRole('link', { name: 'Papermaxxing' }).click()
   await expect(page.getByRole('link', { name: /^Attention is all you need$/i })).toBeVisible()
   await expect(page.getByText('Complete', { exact: true })).toBeVisible()
-  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(page.getByRole('progressbar', { name: 'Reading goal progress' })).toBeVisible()
   await page.getByRole('button', { name: new RegExp(`${user} ▾`) }).click()
   await page.getByRole('menuitem', { name: 'Log out' }).click()
   await expect(page).toHaveURL(/\/login/)

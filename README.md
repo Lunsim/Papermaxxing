@@ -146,10 +146,11 @@ Export everything as CSV from **/dev/models → Export usage CSV** (or `GET /api
   - Original / AI-expanded / AI-summarized (changed in ⚙ Paper settings → Save; the previous version is kept). Sections are written one at a time as you reach them.
   - “↗ Original” shows the source of any AI-written text. References in answers take you to the cited passage.
   - Under **Paper settings → Advanced options**, choose whole-paragraph or exact-sentence citation highlights, or use your account default.
-  - Underlined hard words → short definition, “Explain more”, feedback.
+  - Underlined terms use your paper familiarity and your saved background. Click a term for a short definition, “Explain more”, or feedback.
+  - Under **Paper settings → Advanced options**, turn off **Use my preferences** to edit or clear the custom explanation instructions for this paper.
   - Select text → Highlight / Note / Explain / Ask (keys H / N / E / A). Explain and Ask stream answers with per-answer length / depth / sources and keep a conversation history. **Paper only** is the default. Choose **+ Web** to search via DeepSeek before generating the reply, with provider-supplied source links. DeepSeek bills successful direct searches separately.
   - Figures → Explain / Ask / Note (the image is sent to the model).
-  - Outline with plan markers, section checkmarks, and a goal checklist. Reading status is **Unread**, **In progress**, or **Complete**. Use **Mark complete → Review** when you finish.
+  - Outline with plan markers, section checkmarks, and a goal checklist. The Reader and Library show progress through the sections marked Read or Skim and the checklist items for your reading goal. Reading status is **Unread**, **In progress**, or **Complete**. Use **Mark complete → Review** when you finish.
   - Press **?** for keyboard shortcuts.
 - **Review** — per paper and scope: Quiz (3 at a time, spaced repetition) and Sum it up, notes, and concepts.
 - **My preferences** — your defaults with a live preview, day / night mode, and the editable memory the AI keeps about you.

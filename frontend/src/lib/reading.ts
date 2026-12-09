@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, unwrap, type Reading } from '../api/client'
 import type { components } from '../api/schema'
 import { keys } from './papers'
+import { progressKey } from './progress'
 
 type S = components['schemas']
 export type ReadingSettings = S['ReadingSettings-Output']
@@ -82,6 +83,8 @@ export function useSavePlan(readingId: number) {
     mutationFn: (plan: Plan) => unwrap(api.PUT('/api/readings/{reading_id}/plan', { params: { path: { reading_id: readingId } }, body: plan })),
     onSuccess: (p) => {
       qc.setQueryData(['plan', readingId], p)
+      qc.invalidateQueries({ queryKey: progressKey(readingId) })
+      qc.invalidateQueries({ queryKey: keys.readings })
       qc.invalidateQueries({ queryKey: ['render', readingId] }) // skipped sections may have changed
     },
   })
@@ -94,7 +97,10 @@ export function useUpdateSettings(readingId: number) {
     mutationFn: (body: { settings: ReadingSettings; keep_edited_plan?: boolean }) =>
       unwrap(api.PATCH('/api/readings/{reading_id}/settings', { params: { path: { reading_id: readingId } }, body: { settings: body.settings, keep_edited_plan: body.keep_edited_plan ?? false, replan: true } })),
     onSuccess: (res) => {
-      if (res.plan) qc.setQueryData(['plan', readingId], res.plan)
+      if (res.plan) {
+        qc.setQueryData(['plan', readingId], res.plan)
+        qc.invalidateQueries({ queryKey: progressKey(readingId) })
+      }
       qc.setQueryData<Reading>(keys.reading(readingId), (reading) => reading && { ...reading, settings: res.settings })
       qc.invalidateQueries({ queryKey: keys.reading(readingId) })
       qc.invalidateQueries({ queryKey: keys.readings })

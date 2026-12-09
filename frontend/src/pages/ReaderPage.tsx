@@ -1,3 +1,4 @@
+import { GoalProgressBar } from '../components/GoalProgressBar'
 import { ErrorState } from '../components/ui/States'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -278,6 +279,11 @@ function LeftRail({
   return (
     <nav className="w-60 shrink-0 overflow-y-auto border-r border-line px-5 py-5 text-sm" aria-label="Paper outline">
       <p className="mb-4 hint">Reading status <span className="ml-1 font-medium text-fg">{readingStatusLabel(status)}</span></p>
+      {progress?.goal_progress != null && (
+        <div className="mb-4">
+          <GoalProgressBar value={progress.goal_progress} />
+        </div>
+      )}
       <h3 className="label mb-2">Sections</h3>
       <ul>
         {sections.map((s) => {

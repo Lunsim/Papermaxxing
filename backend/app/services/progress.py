@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Reading, ReadingPlan, SectionProgress
 from app.schemas.reading import ReadingSettings
+from app.schemas.source import SourceDoc
 from app.services import storage
 from app.services.planning import outline
 
@@ -42,6 +43,7 @@ class GoalItem(_Out):
 class ProgressOut(_Out):
     measure: str  # paper | goal | hidden
     paper: float  # 0..1
+    goal_progress: float | None  # 0..1, or None when there are no planned steps
     plan_read: int
     plan_total: int
     goal_items: list[GoalItem]
@@ -99,8 +101,9 @@ def set_section(db: Session, reading: Reading, section_id: str, read: bool) -> N
     refresh_cached_progress(db, reading)
 
 
-def compute(db: Session, reading: Reading) -> ProgressOut:
-    source = storage.load_source(reading.paper_id)
+def compute(db: Session, reading: Reading, *, source: SourceDoc | None = None) -> ProgressOut:
+    if source is None:
+        source = storage.load_source(reading.paper_id)
     settings = ReadingSettings.model_validate(reading.settings or {})
     secs = outline(source) if source else []
     rows = _rows(db, reading.id)
@@ -115,26 +118,27 @@ def compute(db: Session, reading: Reading) -> ProgressOut:
     checks = set(reading.goal_checks or [])
     goal_items = [GoalItem(text=t, done=i in checks) for i, t in enumerate(plan.get("goal_items", []))]
 
-    measure = settings.progress_measure
-    if measure == "goal" and plan_total:
-        # Plan sections and ticked goal items count equally.
-        parts = plan_total + len(goal_items)
-        value = (plan_read + sum(g.done for g in goal_items)) / parts
-        label = f"Your goal · {plan_read} of {plan_total} plan sections" + (f", {sum(g.done for g in goal_items)} of {len(goal_items)} goals" if goal_items else "")
-    else:
-        value = paper
-        label = f"Whole paper · {round(paper * 100)}%"
-        if measure == "goal":
-            measure = "paper"  # no plan yet
+    # Planned Read/Skim sections and checklist items count equally.
+    completed_goals = sum(g.done for g in goal_items)
+    steps = plan_total + len(goal_items)
+    goal_progress = (plan_read + completed_goals) / steps if steps else None
+
+    value = paper
+    label = f"Whole paper · {round(paper * 100)}%"
+    if settings.progress_measure == "goal" and plan_total and goal_progress is not None:
+        value = goal_progress
+        label = f"Your goal · {plan_read} of {plan_total} plan sections"
+        if goal_items:
+            label += f", {completed_goals} of {len(goal_items)} goals"
     return ProgressOut(
         measure=settings.progress_measure, paper=round(paper, 3), plan_read=plan_read, plan_total=plan_total, goal_items=goal_items,
         sections=[SectionState(section_id=s.id, title=s.title, state=state[s.id], manual=rows[s.id].manual if s.id in rows else False, in_plan=s.id in in_plan) for s in secs],
-        value=round(value, 3), label=label,
+        value=round(value, 3), label=label, goal_progress=goal_progress,
     )
 
 
 def refresh_cached_progress(db: Session, reading: Reading) -> None:
-    """Keep readings.progress (shown in the Library) in sync with the chosen measure."""
+    """Keep the legacy readings.progress field in sync with the chosen measure."""
     p = compute(db, reading)
     reading.progress = p.value
     db.commit()

@@ -31,7 +31,7 @@ from app.schemas.reading import EffectiveSettings, ReadingSettings
 from app.schemas.render import Block, GenSentence, RenderOut, RenderSection, Term
 from app.schemas.source import OrderItem, SourceDoc
 from app.services import settings as settings_svc
-from app.services import storage
+from app.services import storage, term_personalization
 from app.services.context import STYLE_TEXT, TaskContext, TaskSpec, register, run_task
 from app.services.ingest.builder import split_sentences
 from app.services.llm import client as llm
@@ -558,21 +558,21 @@ def _extract_terms(paper_id: int) -> None:
 THRESHOLD = {"new": 2, "some": 3, "expert": 5}
 
 
-def terms_for(paper_id: int, eff: EffectiveSettings, prefs: Preferences) -> tuple[list[Term], str]:
+def terms_for(reading: Reading, eff: EffectiveSettings, prefs: Preferences) -> tuple[list[Term], str]:
     if not eff.mark_hard_words or eff.ai_mode == "never":
         return [], "off"
-    path = _terms_path(paper_id)
+    path = _terms_path(reading.paper_id)
     if not path.exists():
-        return [], "failed" if (storage.paper_dir(paper_id) / TERMS_FAILED).exists() else "pending"
-    known = [t.topic.lower() for t in prefs.about.known_topics if t.level == "expert"]
-    out = []
-    for t in (Term.model_validate(x) for x in json.loads(path.read_text())):
-        if t.difficulty < THRESHOLD[eff.familiarity]:
-            continue
-        if any(k in t.term.lower() or t.term.lower() in k for k in known):
-            continue
-        out.append(t)
-    return out, "ready"
+        if (path.parent / TERMS_FAILED).exists():
+            return [], "failed"
+        ensure_terms(reading.paper_id)
+        return [], "pending"
+
+    glossary = [Term.model_validate(item) for item in json.loads(path.read_text())]
+    known = term_personalization.known_term_ids(reading.user_id, reading.paper_id, reading.id, prefs.about, glossary)
+    threshold = THRESHOLD[eff.familiarity]
+    terms = [t for i, t in enumerate(glossary) if t.difficulty >= threshold and (known is None or i not in known)]
+    return terms, "pending" if known is None else "ready"
 
 
 # ---------------------------------------------------------------- output
@@ -617,9 +617,7 @@ def render_out(db: Session, reading: Reading, rv: RenderVersion) -> RenderOut:
     prev = db.scalars(
         select(RenderVersion.id).where(RenderVersion.reading_id == reading.id, RenderVersion.version < rv.version).order_by(RenderVersion.version.desc()).limit(1)
     ).first()
-    terms, terms_status = terms_for(reading.paper_id, now, prefs)
-    if terms_status == "pending":
-        ensure_terms(reading.paper_id)  # e.g. after a terms-prompt version bump, or a server restart mid-extraction
+    terms, terms_status = terms_for(reading, now, prefs)
     return RenderOut(
         id=rv.id, version=rv.version, presentation=snap.presentation, familiarity=snap.familiarity, created_at=rv.created_at,
         stale=stale, previous_id=prev,
