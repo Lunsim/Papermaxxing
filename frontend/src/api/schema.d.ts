@@ -2095,7 +2095,7 @@ export interface components {
              * @default key_idea
              * @enum {string}
              */
-            label: "key_idea" | "question" | "method" | "from_ai";
+            label: "general" | "key_idea" | "question" | "method" | "from_ai";
             /**
              * Body
              * @default
@@ -2135,7 +2135,7 @@ export interface components {
         /** NotePatch */
         NotePatch: {
             /** Label */
-            label?: ("key_idea" | "question" | "method" | "from_ai") | null;
+            label?: ("general" | "key_idea" | "question" | "method" | "from_ai") | null;
             /** Body */
             body?: string | null;
         };

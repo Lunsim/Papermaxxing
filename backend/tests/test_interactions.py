@@ -50,6 +50,9 @@ def test_highlights_and_notes_crud(client, reading):
 
     n = client.post(f"/api/readings/{reading}/notes", json={"anchor": ANCHOR, "label": "question", "body": "Why 28.4?"}).json()
     assert n["label"] == "question" and n["anchor"]["quote"] == ANCHOR["quote"]
+    general = client.patch(f"/api/notes/{n['id']}", json={"label": "general"}).json()
+    assert general["label"] == "general"
+    assert "## General · §1 Intro" in client.get(f"/api/readings/{reading}/notes/export.md").text
     n2 = client.patch(f"/api/notes/{n['id']}", json={"label": "key_idea", "body": "BLEU 28.4"}).json()
     assert (n2["label"], n2["body"]) == ("key_idea", "BLEU 28.4")
     md = client.get(f"/api/readings/{reading}/notes/export.md").text

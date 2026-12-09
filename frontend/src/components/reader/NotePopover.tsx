@@ -1,6 +1,6 @@
 /** "New note" (Figma: quote, text, label chips, Ask AI / Cancel / Save). */
 import { useState } from 'react'
-import { NOTE_LABELS, useAddNote, type Anchor } from '../../lib/interactions'
+import { NOTE_LABELS, useAddNote, type Anchor, type ReaderNoteLabel } from '../../lib/interactions'
 import { toast } from '../../lib/toast'
 import { ChipSelect } from '../ui/controls'
 import { Modal } from '../ui/Modal'
@@ -13,7 +13,7 @@ export function NotePopover({ anchor, onClose, onSaved }: { anchor: Anchor; onCl
   const idx = useSourceIndex()
   const add = useAddNote(reader.readingId)
   const [body, setBody] = useState('')
-  const [label, setLabel] = useState<'key_idea' | 'question' | 'method'>('key_idea')
+  const [label, setLabel] = useState<ReaderNoteLabel>('general')
   const where = anchor.figure_id ? (idx.figures.get(anchor.figure_id)?.label ?? 'Figure') : anchor.sentence_ids[0] ? idx.sentenceLabel(anchor.sentence_ids[0]).split(' · ')[0] : ''
 
   const save = () =>

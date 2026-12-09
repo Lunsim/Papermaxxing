@@ -5591,6 +5591,7 @@
           "label": {
             "type": "string",
             "enum": [
+              "general",
               "key_idea",
               "question",
               "method",
@@ -5688,6 +5689,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "general",
                   "key_idea",
                   "question",
                   "method",

@@ -64,7 +64,16 @@ test('math renders in selected text and AI answers alongside Markdown and citati
     '',
     'Code: ' + '\u0060$x_i$\u0060' + '. Prices: $5 and $10.',
   ].join('\n')
-  const citations = { paper: [sourceId], web: [{ title: 'External source', url: 'https://example.org/source' }], web_status: 'cited' }
+  const citations = {
+    paper: [sourceId],
+    web: [
+      { title: 'External source', url: 'https://example.org/source' },
+      { title: String.raw`\(\sup_{x \in \mu_{t} - 2\beta} L(x)\)`, url: 'https://arxiv.org/html/2410.01234' },
+      { title: 'The experimental results demonstrate that the theoretical analysis transfers to practical app...', url: 'https://example.org/research-note' },
+      { title: 'Selecting Contexts and Actions Our sampling rule builds on the one established in Li et al', url: 'https://arxiv.org/pdf/2510.01234' },
+    ],
+    web_status: 'results',
+  }
   const controls = { length: 'short', depth: 'standard', external: true }
   let anchor: { quote: string } | undefined
   await page.route('**/api/threads/' + threadId, (route) => route.fulfill({ json: {
@@ -92,5 +101,9 @@ test('math renders in selected text and AI answers alongside Markdown and citati
   await expect(reply.locator('code')).toHaveText('$x_i$')
   await expect(reply.getByText('Prices: $5 and $10.', { exact: false })).toBeVisible()
   await expect(reply.locator('[data-ref-chip]')).toBeVisible()
+  await expect(reply.getByText('Web search results', { exact: true })).toBeVisible()
   await expect(reply.getByRole('link', { name: 'External source ↗' })).toHaveAttribute('href', 'https://example.org/source')
+  await expect(reply.getByRole('link', { name: 'arxiv.org · 2410.01234 ↗' })).toHaveAttribute('href', 'https://arxiv.org/html/2410.01234')
+  await expect(reply.getByRole('link', { name: 'example.org · research-note ↗' })).toHaveAttribute('href', 'https://example.org/research-note')
+  await expect(reply.getByRole('link', { name: 'arxiv.org · 2510.01234 ↗' })).toHaveAttribute('href', 'https://arxiv.org/pdf/2510.01234')
 })

@@ -23,6 +23,7 @@ import {
   type Controls,
   type Message,
   type Note,
+  type NoteLabel,
 } from '../../lib/interactions'
 import { useAiStatus } from '../../lib/papers'
 import { toast } from '../../lib/toast'
@@ -472,7 +473,7 @@ function AskTab({ ask, askAnchor, setAskAnchor, controls, defaults, setControls 
 function NotesTab() {
   const reader = useReader()
   const { data: notes } = useNotes(reader.readingId)
-  const [filter, setFilter] = useState<'all' | 'key_idea' | 'question' | 'method' | 'from_ai'>('all')
+  const [filter, setFilter] = useState<'all' | NoteLabel>('all')
   const shown = (notes ?? []).filter((note) => {
     if (filter === 'all') return true
     if (filter === 'from_ai') return note.origin === 'ai' || note.label === 'from_ai'

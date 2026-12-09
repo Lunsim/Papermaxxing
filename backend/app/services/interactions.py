@@ -445,7 +445,7 @@ def questions_from_notes(db: Session, ctx: TaskContext, notes: list[Note]) -> in
 
 
 def notes_markdown(paper_title: str, notes: list[Note], source: SourceDoc | None) -> str:
-    labels = {"key_idea": "Key idea", "question": "Question", "method": "Method", "from_ai": "From AI"}
+    labels = {"general": "General", "key_idea": "Key idea", "question": "Question", "method": "Method", "from_ai": "From AI"}
     secs = {s.id: s for s in source.sections} if source else {}
     pars = {p.id: p for p in source.paragraphs} if source else {}
     sents = {s.id: s for s in source.sentences} if source else {}

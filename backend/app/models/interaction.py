@@ -25,7 +25,7 @@ class Note(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     reading_id: Mapped[int] = mapped_column(ForeignKey("readings.id", ondelete="CASCADE"), index=True)
     anchor: Mapped[dict | None] = mapped_column(JSON)
-    label: Mapped[str] = mapped_column(String(30), default="key_idea")  # key_idea | question | method | from_ai
+    label: Mapped[str] = mapped_column(String(30), default="key_idea")  # general | key_idea | question | method | from_ai
     body: Mapped[str] = mapped_column(Text, default="")
     origin: Mapped[str] = mapped_column(String(20), default="user")  # user | ai | definition
     previous_body: Mapped[str | None] = mapped_column(Text)  # before "Refine with AI" was accepted

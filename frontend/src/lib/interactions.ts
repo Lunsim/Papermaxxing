@@ -20,6 +20,8 @@ export function answerSettingsSummary({ length, depth, external }: AnswerSetting
 
 export type Highlight = S['HighlightOut']
 export type Note = S['NoteOut']
+export type NoteLabel = S['NoteIn']['label']
+export type ReaderNoteLabel = Exclude<NoteLabel, 'from_ai'>
 export type ThreadSummary = S['ThreadSummary']
 export type Thread = S['ThreadOut']
 export type Message = S['MessageOut']
@@ -63,7 +65,7 @@ export function useNotes(readingId: number) {
 export function useAddNote(readingId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { anchor: Anchor | null; label: 'key_idea' | 'question' | 'method' | 'from_ai'; body: string; origin: 'user' | 'ai' | 'definition' }) =>
+    mutationFn: (body: { anchor: Anchor | null; label: NoteLabel; body: string; origin: 'user' | 'ai' | 'definition' }) =>
       unwrap(api.POST('/api/readings/{reading_id}/notes', { params: { path: { reading_id: readingId } }, body })),
     onSuccess: () => qc.invalidateQueries({ queryKey: nk(readingId) }),
   })
@@ -72,7 +74,7 @@ export function useAddNote(readingId: number) {
 export function useUpdateNote(readingId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: number; label?: 'key_idea' | 'question' | 'method' | 'from_ai'; body?: string }) =>
+    mutationFn: ({ id, ...body }: { id: number; label?: NoteLabel; body?: string }) =>
       unwrap(api.PATCH('/api/notes/{nid}', { params: { path: { nid: id } }, body: { label: body.label ?? null, body: body.body ?? null } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: nk(readingId) }),
   })
@@ -191,10 +193,11 @@ export function sendFeedback(body: { target_type: 'definition' | 'message'; targ
 }
 
 export const NOTE_LABELS = [
+  { value: 'general', label: 'General' },
   { value: 'key_idea', label: 'Key idea' },
   { value: 'question', label: 'Question to revisit' },
   { value: 'method', label: 'Method detail' },
-] as const
+] as const satisfies ReadonlyArray<{ value: ReaderNoteLabel; label: string }>
 
 export const NOTE_LABEL_TEXT: Record<string, string> = Object.fromEntries(NOTE_LABELS.map(({ value, label }) => [value, label]))
 NOTE_LABEL_TEXT.from_ai = NOTE_LABEL_TEXT.key_idea

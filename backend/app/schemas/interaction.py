@@ -66,7 +66,7 @@ class HighlightOut(_Out):
     created_at: datetime
 
 
-NoteLabel = Literal["key_idea", "question", "method", "from_ai"]
+NoteLabel = Literal["general", "key_idea", "question", "method", "from_ai"]
 
 
 class NoteIn(BaseModel):

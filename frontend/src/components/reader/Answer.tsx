@@ -60,13 +60,25 @@ function answerMarkdown(text: string, linkCitations: (plain: string) => string) 
   return { markdown, formulas, restore: () => (tree: Root) => restoreFormulas(tree) }
 }
 
-function safeWebLink(url: string) {
+function webSourceLink({ url, title }: { url: string; title: string }) {
+  let parsed: URL
   try {
-    const parsed = new URL(url)
-    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && !parsed.username && !parsed.password
+    parsed = new URL(url)
   } catch {
-    return false
+    return null
   }
+  if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) return null
+
+  // Providers sometimes supply a search excerpt or raw formula in place of a title.
+  const label = title.replace(/\s+/g, ' ').trim()
+  const looksLikeExcerpt = /(?:\.{2,}|…|\bet al\.?)$/i.test(label) || label.length > 120
+  const hasSourceMarkup = /\\(?:[a-z]+|[()[\]])|<\/?[a-z][^>]*>/i.test(label)
+  if (label && !looksLikeExcerpt && !hasSourceMarkup) return { url, label }
+
+  const host = parsed.hostname.replace(/^www\./i, '')
+  const page = parsed.pathname.split('/').filter(Boolean).at(-1)
+  const identifier = page && /^[a-z\d][a-z\d._-]{0,54}$/i.test(page) ? page : null
+  return { url, label: identifier ? `${host} · ${identifier}` : host }
 }
 
 export function Answer({ text, citations }: { text: string; citations?: Message['citations'] }) {
@@ -78,7 +90,7 @@ export function Answer({ text, citations }: { text: string; citations?: Message[
     if (ids.length === 0) return ''
     return ` [${idx.sentenceLabel(ids[0]).replace(/[[\]]/g, '')}](cite:${ids.join(',')})`
   }))
-  const web = citations?.web?.filter(({ url }) => safeWebLink(url)) ?? []
+  const web = (citations?.web ?? []).map(webSourceLink).filter((source) => source != null)
   const status = citations?.web_status
   return (
     <div className="pm-answer text-sm leading-relaxed">
@@ -118,9 +130,9 @@ export function Answer({ text, citations }: { text: string; citations?: Message[
         <div className="mt-3 border-t border-line-soft pt-2 text-xs">
           <p className="font-bold">{status === 'results' ? 'Web search results' : 'Web sources'}</p>
           <ul className="mt-1 space-y-1">
-            {web.map(({ url, title }) => (
+            {web.map(({ url, label }) => (
               <li key={url}>
-                <a className="link break-words" href={url} target="_blank" rel="noopener noreferrer">{title} ↗</a>
+                <a className="link break-words" href={url} target="_blank" rel="noopener noreferrer">{label} ↗</a>
               </li>
             ))}
           </ul>
