@@ -73,6 +73,8 @@ test('add a paper by arXiv link: progress, TLDR + abstract, AI plan', async () =
   await page.goto('/')
   await page.getByRole('button', { name: '+ Add paper' }).first().click()
   await expect(page.getByText('Only arXiv papers for now')).toBeVisible()
+  const settings = page.getByRole('region', { name: '2. For this paper' })
+  await expect(settings.getByRole('button', { name: 'Start reading →' })).toBeDisabled()
   await expect(page.getByText('Drop a PDF here')).toHaveCount(0)
   await page.getByLabel('arXiv or DOI link').fill('https://doi.org/10.1038/nature14539')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
@@ -142,8 +144,9 @@ test('Add Paper shows the abstract once and lets readers set citation highlights
   await highlights.getByRole('radio', { name: 'Exact sentence', exact: true }).click()
 })
 
-test('start reading opens the reader with plan markers and settings summary', async () => {
-  await page.getByRole('button', { name: 'Start reading →' }).click()
+test('start reading under settings opens the reader with the saved plan', async () => {
+  const settings = page.getByRole('region', { name: '2. For this paper' })
+  await settings.getByRole('button', { name: 'Start reading →' }).click()
   await expect(page).toHaveURL(/\/read\/\d+/)
   const outline = page.getByRole('navigation', { name: 'Paper outline' })
   await expect(outline.getByText('★').first()).toBeVisible()

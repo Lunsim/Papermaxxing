@@ -45,9 +45,12 @@ export function AddPaperPage() {
           </section>
           {paper && <AboutCard paper={paper} />}
           {!ready && (
-            <section className="box border-dashed text-muted">
-              <h3 className="mb-1 font-bold text-fg">2. For this paper</h3>
+            <section aria-labelledby="paper-settings-heading" className="box border-dashed text-muted">
+              <h3 id="paper-settings-heading" className="mb-1 font-bold text-fg">2. For this paper</h3>
               <p className="hint">Available once the paper is added.</p>
+              <button type="button" className="btn-primary mt-4 w-full sm:w-auto" disabled>
+                Start reading →
+              </button>
             </section>
           )}
         </div>
@@ -57,9 +60,6 @@ export function AddPaperPage() {
               <h3 className="font-bold">Your reading plan</h3>
               <p className="mt-2 hint">Appears here once the paper is processed, based on your answers in step 2.</p>
             </div>
-            <button className="btn-primary w-full" disabled>
-              Start reading →
-            </button>
           </aside>
         )}
       </div>
@@ -99,8 +99,8 @@ function SetupForPaper({ paper }: { paper: Paper }) {
 
   return (
     <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start">
-      <section className="box min-w-0 flex-1">
-        <h3 className="mb-4 font-bold">2. For this paper</h3>
+      <section aria-labelledby="paper-settings-heading" className="box min-w-0 flex-1">
+        <h3 id="paper-settings-heading" className="mb-4 font-bold">2. For this paper</h3>
         <PaperSettingsForm
           paperId={paper.id}
           settings={settings}
@@ -110,6 +110,15 @@ function SetupForPaper({ paper }: { paper: Paper }) {
             if (JSON.stringify(planInputs(s)) !== JSON.stringify(planInputs(settings))) setPlanEdits(null)
           }}
         />
+        <button
+          type="button"
+          className="btn-primary mt-4 w-full sm:w-auto"
+          disabled={start.isPending || !shownPlan || plan.isPlaceholderData || plan.isFetching}
+          onClick={onStart}
+        >
+          {start.isPending ? 'Starting…' : 'Start reading →'}
+        </button>
+        {start.isError && <p role="alert" className="mt-2 text-sm text-danger">{(start.error as Error).message}</p>}
       </section>
 
       <aside className="flex w-full flex-col gap-3 lg:sticky lg:top-6 lg:w-[400px]">
@@ -131,10 +140,6 @@ function SetupForPaper({ paper }: { paper: Paper }) {
             <p className="hint">Making a plan for you…</p>
           )}
         </div>
-        <button className="btn-primary w-full" disabled={start.isPending || !shownPlan || plan.isPlaceholderData || plan.isFetching} onClick={onStart}>
-          {start.isPending ? 'Starting…' : 'Start reading →'}
-        </button>
-        {start.isError && <p className="text-danger">{(start.error as Error).message}</p>}
       </aside>
     </div>
   )
